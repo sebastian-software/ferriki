@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 ## Context
 
@@ -28,6 +28,10 @@ language coverage.
   GitHub Linguist. Specialist grammars follow Linguist's aggregate pin rather
   than independent repository heads. Six justified exceptions provide Angular,
   Vue, Svelte, Astro, HTML/SVG tagged-template injections, and CSS-in-JS.
+- Hold Styled Components at the accepted Git commit while upstream builds both
+  JSON grammars from source instead of committing them. The workflow still
+  discovers, hashes, and checks the licenses for both files at that pin.
+  Issue #418 tracks a maintained distribution for the generated grammars.
 - Select common programming, web, document, configuration, and infrastructure
   languages by practical coverage. Primary languages are configured explicitly;
   supported required dependencies are discovered transitively. This is a
@@ -205,3 +209,5 @@ package and crate version updates.
   isolated `verify`, and write-scoped `publish` jobs so repository pins are
   resolved once up front and the compiled publish bundle is independently
   rebuilt and digest-verified before Bunny Storage upload (#387).
+- 2026-11-30: Hold Styled Components at its accepted commit after upstream
+  removed the two generated JSON grammar files (#417, #418).

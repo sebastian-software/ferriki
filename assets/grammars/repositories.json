@@ -308,7 +308,7 @@
     {
       "id": "styled-components",
       "repository": "styled-components/vscode-styled-components",
-      "ref": "HEAD",
+      "ref": "fe0107ead786d36411bc7609eb3cc73a76e43e60",
       "adapter": "files",
       "role": "exception",
       "reason": "CSS-in-JS declarations, Styled Components, Emotion, and Styled JSX embeddings",
