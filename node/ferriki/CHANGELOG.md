@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/sebastian-software/ferriki/compare/v1.4.1...v1.4.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ci:** restore grammar updates from pinned public sources ([#419](https://github.com/sebastian-software/ferriki/issues/419)) ([d9e5f5c](https://github.com/sebastian-software/ferriki/commit/d9e5f5c26b663396b25a5931bcb1853fdb48f443))
+
 ## [1.4.1](https://github.com/sebastian-software/ferriki/compare/v1.4.0...v1.4.1) (2026-11-27)
 
 
