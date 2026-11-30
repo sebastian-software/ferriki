@@ -26,8 +26,8 @@ Matching stays in Ferroni's native, Oniguruma-compatible engine, with no
 translation into JavaScript RegExp. Capture-dependent end and while patterns
 remain dynamic to preserve TextMate behavior.
 
-Powered by Ferroni 2.9.0, we move static regex compilation and Eager scanner
-preparation into the asset pipeline. The CDN delivers that prepared work
+Ferriki compiles static regexes and prepares Ferroni’s Eager scanners in the
+asset pipeline. The CDN delivers that prepared work
 alongside the grammar. Each new process restores the scanners it needs,
 with their static optimizations already in place.
 
