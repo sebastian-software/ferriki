@@ -20,7 +20,6 @@ process.env.GH_TOKEN = "fixture-actions-token";
 try {
   let requests = 0;
   const publicReader = createGitHubReader({
-    publicApi: true,
     async fetchImpl(url, options) {
       requests++;
       assert.equal(url, `https://api.github.com/${treeEndpoint}`);
@@ -28,8 +27,8 @@ try {
       return Response.json({ tree: [] });
     },
   });
-  assert.deepEqual(await publicReader.api(treeEndpoint), { tree: [] });
-  assert.deepEqual(await publicReader.api(treeEndpoint), { tree: [] });
+  assert.deepEqual(await publicReader.api(treeEndpoint, { publicApi: true }), { tree: [] });
+  assert.deepEqual(await publicReader.api(treeEndpoint, { publicApi: true }), { tree: [] });
   assert.equal(requests, 1, "cache immutable tree calls in the public API budget");
 
   let deniedRequests = 0;
@@ -60,6 +59,7 @@ try {
   else process.env.GH_TOKEN = savedToken;
 }
 const calls = [];
+const publicCalls = [];
 const apiValues = {
   "repos/example/editor/commits/HEAD": { sha: first },
   [`repos/example/editor/git/trees/${first}?recursive=1`]: {
@@ -94,8 +94,9 @@ const files = {
     "scopeName: 'source.unsupported'\ntype: 'tree-sitter'",
 };
 const reader = {
-  async api(endpoint) {
+  async api(endpoint, { publicApi } = {}) {
     calls.push(endpoint);
+    if (publicApi) publicCalls.push(endpoint);
     assert(Object.hasOwn(apiValues, endpoint), endpoint);
     return apiValues[endpoint];
   },
@@ -118,6 +119,7 @@ const collection = {
   ref: "HEAD",
   adapter: "linguist",
   modules: ["vendor/grammars/demo"],
+  public_api_modules: ["vendor/grammars/demo"],
   paths: { "vendor/grammars/demo": ["grammars/"] },
   module_licenses: { "vendor/grammars/demo": { id: "MIT", path: "LICENSE" } },
 };
@@ -136,6 +138,7 @@ const candidates = await discoverRepository(editor, snapshots.editor, reader);
 assert.equal(candidates.length, 1, "one file shared by two editor IDs is not ambiguous");
 assert.equal(candidates[0].path, "extensions/demo/syntaxes/demo.tmLanguage.json");
 const special = await discoverRepository(collection, snapshots.collection, reader);
+assert.deepEqual(publicCalls, [treeEndpoint], "only the configured module uses anonymous reads");
 assert.equal(special.length, 1, "Tree-sitter descriptors are not TextMate grammars");
 assert.equal(special[0].scope, "source.special");
 assert.equal(

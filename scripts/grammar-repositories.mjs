@@ -37,14 +37,15 @@ async function githubApiError(endpoint, response) {
   return new Error(`GitHub ${endpoint}: HTTP ${response.status}${detail ? ` (${detail})` : ""}`);
 }
 
-export function createGitHubReader({ publicApi = false, fetchImpl = fetch } = {}) {
+export function createGitHubReader({ fetchImpl = fetch } = {}) {
   const apiCache = new Map();
   const fileCache = new Map();
   return {
-    api(endpoint) {
-      if (!apiCache.has(endpoint))
+    api(endpoint, { publicApi = false } = {}) {
+      const key = publicApi ? `public:${endpoint}` : endpoint;
+      if (!apiCache.has(key))
         apiCache.set(
-          endpoint,
+          key,
           (async () => {
             const token = publicApi ? undefined : process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
             if (publicApi || token) {
@@ -62,7 +63,7 @@ export function createGitHubReader({ publicApi = false, fetchImpl = fetch } = {}
             return JSON.parse(stdout);
           })(),
         );
-      return apiCache.get(endpoint);
+      return apiCache.get(key);
     },
     read(repository, commit, file) {
       const url = rawUrl(repository, commit, file);
@@ -217,7 +218,9 @@ export async function discoverRepository(source, snapshot, reader) {
       ? Object.entries(snapshot.modules).map(([module, pin]) => ({ ...pin, module }))
       : [{ repository: snapshot.repository, commit: snapshot.commit }];
   for (const pin of inventories) {
-    const tree = await reader.api(`repos/${pin.repository}/git/trees/${pin.commit}?recursive=1`);
+    const tree = await reader.api(`repos/${pin.repository}/git/trees/${pin.commit}?recursive=1`, {
+      publicApi: source.public_api_modules?.includes(pin.module),
+    });
     if (tree.truncated) throw new Error(`Truncated repository tree: ${pin.repository}`);
     if (source.adapter === "vscode") {
       const manifests = tree.tree.filter(

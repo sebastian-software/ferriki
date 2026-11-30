@@ -148,7 +148,6 @@ const verifyRebuildStep = verifyJob.steps.find(
   (step) => step.name === "Rebuild and verify candidate bundle from locked pins",
 );
 assert(verifyRebuildStep, "verify job must independently rebuild and compare the publish bundle");
-assert.equal(verifyRebuildStep.env.GH_TOKEN, undefined);
 assert.equal(
   verifyRebuildStep.env.REPO_PINS,
   `\${{ needs.resolve-base.outputs.repo_pins }}`,
@@ -156,7 +155,7 @@ assert.equal(
 );
 assert.match(
   verifyRebuildStep.run,
-  /node scripts\/prepare-grammar-update\.mjs --public-github --locked-from "\$PREPARE_BUNDLE\/assets\/grammars\/sources\.json" --repo-pins "\$REPO_PINS"/,
+  /node scripts\/prepare-grammar-update\.mjs --locked-from "\$PREPARE_BUNDLE\/assets\/grammars\/sources\.json" --repo-pins "\$REPO_PINS"/,
 );
 assert.match(
   verifyRebuildStep.run,
@@ -310,7 +309,6 @@ assert.equal(
 const prepareSnapshotsStep = prepareJob.steps.find(
   (step) => step.name === "Prepare repository snapshots",
 );
-assert.equal(prepareSnapshotsStep.env.GH_TOKEN, undefined);
 assert.equal(
   prepareSnapshotsStep.env.REPO_PINS,
   `\${{ needs.resolve-base.outputs.repo_pins }}`,
@@ -318,7 +316,7 @@ assert.equal(
 );
 assert.match(
   prepareSnapshotsStep.run,
-  /node scripts\/prepare-grammar-update\.mjs --public-github --repo-pins "\$REPO_PINS" --output-dir "\$CANDIDATE"/,
+  /node scripts\/prepare-grammar-update\.mjs --repo-pins "\$REPO_PINS" --output-dir "\$CANDIDATE"/,
 );
 assert.match(
   prepareJob.steps[stageIndex].run,

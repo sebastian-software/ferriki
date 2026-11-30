@@ -46,6 +46,7 @@
         "vendor/grammars/language-mermaid",
         "vendor/grammars/gettext.tmbundle"
       ],
+      "public_api_modules": ["vendor/grammars/liquid-tm-grammar"],
       "paths": {
         "vendor/grammars/vscode-cmake-tools": [
           "syntaxes/"
