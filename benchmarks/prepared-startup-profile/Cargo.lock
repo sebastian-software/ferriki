@@ -102,10 +102,11 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "ferriki"
-version = "1.3.0"
+version = "1.4.1"
 dependencies = [
  "ferriki-asset-gen",
  "ferriki-textmate",
+ "libc",
  "serde",
  "serde_json",
  "sha2",
@@ -113,7 +114,7 @@ dependencies = [
 
 [[package]]
 name = "ferriki-asset-gen"
-version = "1.3.0"
+version = "1.4.1"
 dependencies = [
  "ferriki-textmate",
  "postcard",
@@ -134,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "ferriki-textmate"
-version = "1.3.0"
+version = "1.4.1"
 dependencies = [
  "ferroni",
  "serde",
@@ -145,9 +146,9 @@ dependencies = [
 
 [[package]]
 name = "ferroni"
-version = "2.9.0"
+version = "2.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ae853a4196a822891ea030a3b345566459c81d6757ccdc22f82117529934ec4"
+checksum = "b9a8c89dc9c918cd3050d9bf656ae9285be5af24f34194fbe5616154b4011934"
 dependencies = [
  "aho-corasick",
  "bitflags",
