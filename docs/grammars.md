@@ -218,6 +218,12 @@ now generates the two JSON grammars during its build. Both files and their
 license remain part of every verified snapshot. [Issue #418](https://github.com/sebastian-software/ferriki/issues/418)
 tracks adopting an upstream distribution for the generated files.
 
+Preparation and independent verification use GitHub's public API for pinned
+repository inventories. GitHub keeps those public reads available without
+authentication when an organization restricts authenticated requests by IP.
+Each job caches its tree lookups and reports GitHub's rate-limit metadata if an
+inventory request fails. [GitHub IP allow list behavior](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/managing-allowed-ip-addresses-for-your-organization)
+
 The workflow owns `codex/grammar-updates` and creates one draft PR against the
 default branch. Later runs refresh that branch and the open PR's report instead
 of accumulating PRs. Identical candidate trees do not produce another push.

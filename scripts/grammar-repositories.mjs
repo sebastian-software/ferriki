@@ -20,7 +20,24 @@ export function rawUrl(repository, commit, file) {
   return `https://raw.githubusercontent.com/${repository}/${commit}/${file.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-export function createGitHubReader() {
+async function githubApiError(endpoint, response) {
+  const payload = await response.json().catch(() => null);
+  const message =
+    typeof payload?.message === "string" ? payload.message.replace(/\s+/g, " ").slice(0, 240) : "";
+  const metadata = [
+    "x-github-request-id",
+    "x-ratelimit-remaining",
+    "x-ratelimit-reset",
+    "retry-after",
+  ].flatMap((name) => {
+    const value = response.headers.get(name);
+    return value ? [`${name}=${value}`] : [];
+  });
+  const detail = [message, ...metadata].filter(Boolean).join(", ");
+  return new Error(`GitHub ${endpoint}: HTTP ${response.status}${detail ? ` (${detail})` : ""}`);
+}
+
+export function createGitHubReader({ publicApi = false, fetchImpl = fetch } = {}) {
   const apiCache = new Map();
   const fileCache = new Map();
   return {
@@ -29,16 +46,16 @@ export function createGitHubReader() {
         apiCache.set(
           endpoint,
           (async () => {
-            const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
-            if (token) {
-              const response = await fetch(`https://api.github.com/${endpoint}`, {
+            const token = publicApi ? undefined : process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+            if (publicApi || token) {
+              const response = await fetchImpl(`https://api.github.com/${endpoint}`, {
                 headers: {
-                  authorization: `Bearer ${token}`,
                   accept: "application/vnd.github+json",
+                  ...(token ? { authorization: `Bearer ${token}` } : {}),
                 },
                 signal: AbortSignal.timeout(60000),
               });
-              if (!response.ok) throw new Error(`GitHub ${endpoint}: HTTP ${response.status}`);
+              if (!response.ok) throw await githubApiError(endpoint, response);
               return response.json();
             }
             const { stdout } = await run("gh", ["api", endpoint], { maxBuffer: 32 * 1024 * 1024 });
@@ -53,7 +70,7 @@ export function createGitHubReader() {
         fileCache.set(
           url,
           (async () => {
-            const response = await fetch(url, { signal: AbortSignal.timeout(60000) });
+            const response = await fetchImpl(url, { signal: AbortSignal.timeout(60000) });
             if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
             const chunks = [];
             let size = 0;

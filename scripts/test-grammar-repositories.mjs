@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import process from "node:process";
 import {
+  createGitHubReader,
   discoverRepository,
   grammarChanges,
   parseSubmodules,
@@ -12,6 +14,51 @@ import {
 const first = "a".repeat(40);
 const second = "b".repeat(40);
 const child = "c".repeat(40);
+const treeEndpoint = `repos/example/demo/git/trees/${child}?recursive=1`;
+const savedToken = process.env.GH_TOKEN;
+process.env.GH_TOKEN = "fixture-actions-token";
+try {
+  let requests = 0;
+  const publicReader = createGitHubReader({
+    publicApi: true,
+    async fetchImpl(url, options) {
+      requests++;
+      assert.equal(url, `https://api.github.com/${treeEndpoint}`);
+      assert.equal(new Headers(options.headers).has("authorization"), false);
+      return Response.json({ tree: [] });
+    },
+  });
+  assert.deepEqual(await publicReader.api(treeEndpoint), { tree: [] });
+  assert.deepEqual(await publicReader.api(treeEndpoint), { tree: [] });
+  assert.equal(requests, 1, "cache immutable tree calls in the public API budget");
+
+  let deniedRequests = 0;
+  const authenticatedReader = createGitHubReader({
+    async fetchImpl(url, options) {
+      deniedRequests++;
+      assert.equal(url, `https://api.github.com/${treeEndpoint}`);
+      assert.equal(
+        new Headers(options.headers).get("authorization"),
+        "Bearer fixture-actions-token",
+      );
+      return Response.json(
+        { message: "The organization has an IP allow list enabled." },
+        {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "997", "x-github-request-id": "ABCD:1234" },
+        },
+      );
+    },
+  });
+  await assert.rejects(
+    authenticatedReader.api(treeEndpoint),
+    /HTTP 403 \(The organization has an IP allow list enabled\., x-github-request-id=ABCD:1234, x-ratelimit-remaining=997\)/,
+  );
+  assert.equal(deniedRequests, 1, "a denied request is never replayed with different credentials");
+} finally {
+  if (savedToken === undefined) delete process.env.GH_TOKEN;
+  else process.env.GH_TOKEN = savedToken;
+}
 const calls = [];
 const apiValues = {
   "repos/example/editor/commits/HEAD": { sha: first },

@@ -18,7 +18,7 @@ import { parseRepoPins } from "./write-grammar-notices.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const usage =
-  "Usage: node scripts/prepare-grammar-update.mjs [--locked|--locked-repositories|--locked-from <sources.json>] [--repo-pins <json>] [--output-dir <new-directory>]";
+  "Usage: node scripts/prepare-grammar-update.mjs [--locked|--locked-repositories|--locked-from <sources.json>] [--repo-pins <json>] [--public-github] [--output-dir <new-directory>]";
 let outputRoot;
 let created = false;
 async function prepare() {
@@ -27,9 +27,11 @@ async function prepare() {
   let lockedRepositories = false;
   let lockedFrom = null;
   let repoPinsRaw;
+  let publicGitHub = false;
   for (let index = 0; index < args.length; index++) {
     if (args[index] === "--locked") locked = true;
     else if (args[index] === "--locked-repositories") lockedRepositories = true;
+    else if (args[index] === "--public-github") publicGitHub = true;
     else if (args[index] === "--locked-from" && args[index + 1])
       lockedFrom = path.resolve(args[++index]);
     else if (args[index] === "--repo-pins") {
@@ -97,7 +99,7 @@ async function prepare() {
             ]),
           )
         : undefined;
-  const reader = createGitHubReader();
+  const reader = createGitHubReader({ publicApi: publicGitHub });
   const snapshots = await resolveRepositorySnapshots(config, reader, pinnedRepositories, {
     allowModuleChanges: lockedRepositories || (Boolean(repoPins) && !enforceLock),
   });

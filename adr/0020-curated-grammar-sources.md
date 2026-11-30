@@ -72,12 +72,11 @@ language coverage.
   Grammar updates workflow resolves all configured repository refs once in a
   trusted read-only `resolve-base` job, passes immutable `repo_pins` to both
   `prepare` (which runs the compatibility gate and corpus checks) and an
-  isolated read-only `verify` job (with `contents: read`, no Bunny storage
-  secret, and read-only `GITHUB_TOKEN` exported as `GH_TOKEN` for authenticated
-  GitHub API reads; it rebuilds the publish bundle from `BASE_SHA` and the
-  locked pins using only the locked Node grammar converters and
+  isolated read-only `verify` job. Both jobs read pinned upstream inventories
+  through GitHub's anonymous public API. The `verify` job rebuilds the publish
+  bundle from `BASE_SHA` and the locked pins using the locked Node grammar converters and
   `ferriki-asset-gen`, compares every file byte-for-byte, and uploads the
-  verified review diffs), before a separate write-scoped `publish` job
+  verified review diffs. A separate write-scoped `publish` job then
   verifies the bundle digest, uploads source and compiled objects to Bunny
   Storage, and creates or refreshes one draft update PR on its dedicated
   `codex/grammar-updates` branch. A manual commit on that branch stops automatic
@@ -211,3 +210,6 @@ package and crate version updates.
   rebuilt and digest-verified before Bunny Storage upload (#387).
 - 2026-11-30: Hold Styled Components at its accepted commit after upstream
   removed the two generated JSON grammar files (#417, #418).
+- 2026-11-30: Read pinned public GitHub inventories anonymously in the
+  preparation and verification jobs to accommodate organization IP allow
+  lists on authenticated requests (#417).
