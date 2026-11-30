@@ -202,7 +202,7 @@ first-party grammar sources, locks, patches, and notices; the large generated di
 
 The [**Grammar updates** workflow](../.github/workflows/grammar-updates.yml)
 runs every Monday at 06:00 UTC, starting from the repository's default branch.
-Each run resolves the configured repository heads and Linguist module pins,
+Each run resolves the configured repository refs and Linguist module pins,
 prepares a separate candidate, and generates hashes and license notices. An
 unchanged accepted snapshot finishes without creating a PR. Otherwise it
 compiles every grammar natively, applies the candidate in the runner, runs
@@ -212,6 +212,18 @@ candidate is uploaded and pushed. Uploads check existing bytes first, only
 create missing hash objects, and verify every new object by reading it back.
 Public CDN verification must pass before the update PR is refreshed. A hash
 conflict stops publication without overwriting the object.
+
+The Styled Components source uses the last accepted commit because upstream
+now generates the two JSON grammars during its build. Both files and their
+license remain part of every verified snapshot. [Issue #418](https://github.com/sebastian-software/ferriki/issues/418)
+tracks adopting an upstream distribution for the generated files.
+
+Preparation and independent verification use GitHub's anonymous public API for
+the pinned Shopify Liquid tree because Shopify restricts authenticated requests
+by IP. The repository configuration selects this mode for the Liquid module.
+Other inventory reads use the job's existing GitHub token. Failed API reads
+with an explicit HTTP response report the GitHub request ID and available rate
+limit metadata. [GitHub IP allow list behavior](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/managing-allowed-ip-addresses-for-your-organization)
 
 The workflow owns `codex/grammar-updates` and creates one draft PR against the
 default branch. Later runs refresh that branch and the open PR's report instead

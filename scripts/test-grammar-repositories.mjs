@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import process from "node:process";
 import {
+  createGitHubReader,
   discoverRepository,
   grammarChanges,
   parseSubmodules,
@@ -12,7 +14,52 @@ import {
 const first = "a".repeat(40);
 const second = "b".repeat(40);
 const child = "c".repeat(40);
+const treeEndpoint = `repos/example/demo/git/trees/${child}?recursive=1`;
+const savedToken = process.env.GH_TOKEN;
+process.env.GH_TOKEN = "fixture-actions-token";
+try {
+  let requests = 0;
+  const publicReader = createGitHubReader({
+    async fetchImpl(url, options) {
+      requests++;
+      assert.equal(url, `https://api.github.com/${treeEndpoint}`);
+      assert.equal(new Headers(options.headers).has("authorization"), false);
+      return Response.json({ tree: [] });
+    },
+  });
+  assert.deepEqual(await publicReader.api(treeEndpoint, { publicApi: true }), { tree: [] });
+  assert.deepEqual(await publicReader.api(treeEndpoint, { publicApi: true }), { tree: [] });
+  assert.equal(requests, 1, "cache immutable tree calls in the public API budget");
+
+  let deniedRequests = 0;
+  const authenticatedReader = createGitHubReader({
+    async fetchImpl(url, options) {
+      deniedRequests++;
+      assert.equal(url, `https://api.github.com/${treeEndpoint}`);
+      assert.equal(
+        new Headers(options.headers).get("authorization"),
+        "Bearer fixture-actions-token",
+      );
+      return Response.json(
+        { message: "The organization has an IP allow list enabled." },
+        {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "997", "x-github-request-id": "ABCD:1234" },
+        },
+      );
+    },
+  });
+  await assert.rejects(
+    authenticatedReader.api(treeEndpoint),
+    /HTTP 403 \(The organization has an IP allow list enabled\., x-github-request-id=ABCD:1234, x-ratelimit-remaining=997\)/,
+  );
+  assert.equal(deniedRequests, 1, "a denied request is never replayed with different credentials");
+} finally {
+  if (savedToken === undefined) delete process.env.GH_TOKEN;
+  else process.env.GH_TOKEN = savedToken;
+}
 const calls = [];
+const publicCalls = [];
 const apiValues = {
   "repos/example/editor/commits/HEAD": { sha: first },
   [`repos/example/editor/git/trees/${first}?recursive=1`]: {
@@ -47,8 +94,9 @@ const files = {
     "scopeName: 'source.unsupported'\ntype: 'tree-sitter'",
 };
 const reader = {
-  async api(endpoint) {
+  async api(endpoint, { publicApi } = {}) {
     calls.push(endpoint);
+    if (publicApi) publicCalls.push(endpoint);
     assert(Object.hasOwn(apiValues, endpoint), endpoint);
     return apiValues[endpoint];
   },
@@ -71,6 +119,7 @@ const collection = {
   ref: "HEAD",
   adapter: "linguist",
   modules: ["vendor/grammars/demo"],
+  public_api_modules: ["vendor/grammars/demo"],
   paths: { "vendor/grammars/demo": ["grammars/"] },
   module_licenses: { "vendor/grammars/demo": { id: "MIT", path: "LICENSE" } },
 };
@@ -89,6 +138,7 @@ const candidates = await discoverRepository(editor, snapshots.editor, reader);
 assert.equal(candidates.length, 1, "one file shared by two editor IDs is not ambiguous");
 assert.equal(candidates[0].path, "extensions/demo/syntaxes/demo.tmLanguage.json");
 const special = await discoverRepository(collection, snapshots.collection, reader);
+assert.deepEqual(publicCalls, [treeEndpoint], "only the configured module uses anonymous reads");
 assert.equal(special.length, 1, "Tree-sitter descriptors are not TextMate grammars");
 assert.equal(special[0].scope, "source.special");
 assert.equal(
