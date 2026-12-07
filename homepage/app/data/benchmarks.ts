@@ -3,10 +3,10 @@
 import blacksmithReport from "./evidence/blacksmith-comparison.json";
 import sourceReport from "./evidence/shiki-comparison.json";
 
-export type Timings = {
+export type Timings = Partial<Record<NodeEngineId, number>> & {
   ferriki: number;
   "shiki-wasm": number;
-} & Partial<Record<NodeEngineId, number>>;
+};
 type BlacksmithProfile = {
   id: string;
   label: string;
@@ -93,7 +93,7 @@ type ExtendedReport = {
   runtime?: {
     node?: string;
     phpIniArguments?: string[];
-    phiki?: {
+    phiki?: null | {
       php?: string;
       version?: string;
       versionId?: number;
@@ -109,15 +109,15 @@ type ExtendedReport = {
       jitBufferSize?: string;
       xdebug?: boolean;
       opcache?: { enabledForCli?: string; jit?: string; jitBufferSize?: string };
-    } | null;
+    };
   };
   assets?: {
     tmGrammars?: string;
     tmThemes?: string;
-    phiki?: {
+    phiki?: null | {
       grammarCount?: number;
       unsupportedInjectionCount?: number;
-    } | null;
+    };
   };
   warmMatchingTotalMs?: {
     documents: number;
