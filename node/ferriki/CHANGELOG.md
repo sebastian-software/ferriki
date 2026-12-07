@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.2](https://github.com/sebastian-software/ferriki/compare/v1.4.1...v1.4.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **ci:** restore grammar updates from pinned public sources ([#419](https://github.com/sebastian-software/ferriki/issues/419)) ([d9e5f5c](https://github.com/sebastian-software/ferriki/commit/d9e5f5c26b663396b25a5931bcb1853fdb48f443))
+* **deps:** refresh Rust crate lockfiles ([#422](https://github.com/sebastian-software/ferriki/issues/422)) ([726e57c](https://github.com/sebastian-software/ferriki/commit/726e57c7dfcbcdc08f92a35f00c24eaa7543aab0))
+* **deps:** refresh the homepage build and check stack ([#424](https://github.com/sebastian-software/ferriki/issues/424)) ([656db09](https://github.com/sebastian-software/ferriki/commit/656db098a115a906bab5126ec3feecca127afe21))
+* **deps:** refresh the Node workspace dependencies ([#423](https://github.com/sebastian-software/ferriki/issues/423)) ([88cbcb2](https://github.com/sebastian-software/ferriki/commit/88cbcb207704a04ccf8a294e23eed7c619782e32))
+
 ## [1.4.1](https://github.com/sebastian-software/ferriki/compare/v1.4.0...v1.4.1) (2026-11-27)
 
 
