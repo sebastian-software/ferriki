@@ -49,7 +49,7 @@ function GrammarRow({ entry }: { entry: Grammar }) {
   );
 }
 
-function GrammarSection({ group }: { group: { entries: Grammar[] } & GrammarGroup }) {
+function GrammarSection({ group }: { group: GrammarGroup & { entries: Grammar[] } }) {
   return (
     <section aria-labelledby={`grammar-${group.id}`}>
       <h3 id={`grammar-${group.id}`}>{group.title}</h3>
