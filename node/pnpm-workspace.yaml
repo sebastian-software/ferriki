@@ -19,36 +19,36 @@ packages:
   - compat/upstream/shiki/packages/*
 catalogs:
   bundling:
-    "@rollup/plugin-commonjs": ^29.0.0
-    "@rollup/plugin-json": ^6.1.0
+    "@rollup/plugin-commonjs": ^29.1.0
+    "@rollup/plugin-json": ^6.2.0
     "@rollup/plugin-node-resolve": ^16.0.3
     pathe: ^2.0.3
-    rollup: ^4.57.0
+    rollup: ^4.70.0
     rollup-plugin-copy: ^3.5.0
-    rollup-plugin-dts: ^6.3.0
+    rollup-plugin-dts: ^6.5.1
     rollup-plugin-esbuild: ^6.2.1
     tsdown: ^0.20.3
-    vite: ^8.3.2
-    vite-tsconfig-paths: ^6.0.5
+    vite: ^8.4.1
+    vite-tsconfig-paths: ^6.1.1
   cli:
-    "@napi-rs/cli": ^3.10.7
+    "@napi-rs/cli": 3.11.1
     "@antfu/eslint-config": ^7.2.0
-    eslint: ^9.39.2
+    eslint: ^9.39.5
     ferramenta-native: github:sebastian-software/ferramenta#fe915905458923e6cf2375e721c20a97af51e6ce&path:/packages/native
-    oxfmt: ^0.66.0
-    rimraf: ^6.1.2
-    tsx: ^4.21.0
+    oxfmt: ^0.67.0
+    rimraf: ^6.1.4
+    tsx: ^4.23.15
     typescript: ^5.9.3
   docs:
-    floating-vue: ^5.2.2
-    vue: ^3.5.27
+    floating-vue: ^5.4.0
+    vue: ^3.5.47
   icons:
-    "@iconify-json/carbon": ^1.2.18
-    "@iconify-json/codicon": ^1.2.41
+    "@iconify-json/carbon": ^1.2.30
+    "@iconify-json/codicon": ^1.2.79
   inlined:
     ansi-sequence-parser: ^1.1.3
-    hast-util-from-html: ^2.0.3
-    hast-util-to-html: ^9.0.5
+    hast-util-from-html: ^2.1.0
+    hast-util-to-html: ^9.0.7
     hast-util-to-string: ^3.0.1
     tm-grammars: 1.32.3
     tm-themes: 1.12.3
@@ -56,12 +56,12 @@ catalogs:
   integrations:
     lz-string: ^1.5.0
     magic-string: ^0.30.21
-    markdown-it: ^14.1.0
+    markdown-it: ^14.3.3
     markdown-it-async: ^2.2.0
-    mdast-util-from-markdown: ^2.0.2
+    mdast-util-from-markdown: ^2.1.0
     mdast-util-gfm: ^3.1.0
-    mdast-util-to-hast: ^13.2.1
-    ohash: ^2.0.11
+    mdast-util-to-hast: ^13.2.2
+    ohash: ^2.0.12
     rehype-raw: ^7.0.0
     rehype-stringify: ^10.0.1
     remark-parse: ^11.0.0
@@ -69,18 +69,19 @@ catalogs:
     twoslash: ^0.3.6
     twoslash-vue: ^0.3.6
     unified: ^11.0.5
-    unist-util-visit: ^5.1.0
+    unist-util-visit: ^5.2.0
   prod:
-    "@shikijs/vscode-textmate": ^10.0.2
-    oniguruma-to-es: ^4.3.4
+    "@shikijs/vscode-textmate": ^10.1.0
+    oniguruma-to-es: ^4.3.6
   testing:
     "@jridgewell/trace-mapping": ^0.3.31
     fast-glob: ^3.3.3
-    fs-extra: ^11.3.3
-    vitest: ^4.1.11
+    fs-extra: ^11.4.1
+    vitest: ^4.1.12
   types:
     "@types/fs-extra": ^11.0.4
-    "@types/hast": ^3.0.4
+    # Shiki 4.4.3 decoration properties accept string className values.
+    "@types/hast": 3.0.4
     "@types/markdown-it": ^14.1.2
     # Pinned to the exact version resolved by the mirrored shiki release tag
     # (v4.4.3); the twoslash compat snapshots embed @types/node JSDoc hovers.
@@ -95,5 +96,5 @@ catalog:
   prismjs: 1.30.0
   shiki-benchmark: npm:shiki@4.5.0
   cson-parser: 4.0.9
-  js-yaml: 4.1.1
-  plist: 3.1.0
+  js-yaml: 4.3.2
+  plist: 3.1.1
