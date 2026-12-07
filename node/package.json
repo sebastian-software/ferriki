@@ -114,6 +114,7 @@
     "vue": "catalog:docs"
   },
   "resolutions": {
+    "cross-spawn": "^7.1.1",
     "typescript": "catalog:cli",
     "vite": "catalog:bundling"
   },
