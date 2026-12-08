@@ -35,7 +35,7 @@ include = [
 ]
 
 [package.metadata.docs.rs]
-features = ["remote"]
+features = ["remote", "usage-reporting"]
 rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
@@ -43,6 +43,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 # verified and cached by digest (ADR 0013). Off by default, so the library
 # stays free of network code unless a consumer opts in.
 remote = ["dep:ureq", "dep:rustls", "dep:rustls-webpki", "dep:webpki-root-certs", "dep:httpdate"]
+
+# Optional, explicitly configured App Tracking reporting for native hosts.
+usage-reporting = ["dep:app-tracking"]
 
 [dependencies]
 ferriki-asset-gen = { version = "1.4.2", path = "crates/ferriki-asset-gen" }
@@ -59,6 +62,7 @@ serde_json = { workspace = true }
 # gets its own fetch path (ADR 0009). TLS uses rustls with ring and the
 # operating system's trust store, so corporate CAs and TLS inspection work.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+app-tracking = { version = "=0.8.0", optional = true }
 httpdate = { version = "1", optional = true }
 rustls = { version = "0.23.46", default-features = false, features = [ "ring", "std", "tls12" ], optional = true }
 ureq = { version = "3", default-features = false, features = [ "rustls-no-provider", "platform-verifier", "gzip" ], optional = true }

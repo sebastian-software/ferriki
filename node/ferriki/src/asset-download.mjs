@@ -33,7 +33,7 @@ const IPV4_LOOPBACK =
 const inFlight = new Map();
 
 /** Plans native manifest assets, then downloads cache misses with Node fetch. */
-export function createAssetDownloader(native, assertActive) {
+export function createAssetDownloader(native, assertActive, onVerifiedDownload) {
   return async (languages, themes, options = {}) => {
     assertActive?.();
     let plan;
@@ -51,7 +51,7 @@ export function createAssetDownloader(native, assertActive) {
           const cacheDir = native.assetCacheDir();
           if (typeof cacheDir !== "string" || !cacheDir)
             throw new Error("Native asset planner did not provide a cache directory.");
-          await downloadAssets(langPlan, cacheDir);
+          await downloadAssets(langPlan, cacheDir, {}, onVerifiedDownload);
           assertActive?.();
         }
         if (options.onLanguagesReady) options.onLanguagesReady();
@@ -67,7 +67,7 @@ export function createAssetDownloader(native, assertActive) {
       throw new Error("Native asset planner did not provide a cache directory.");
     let result;
     try {
-      result = await downloadAssets(plan, cacheDir, options);
+      result = await downloadAssets(plan, cacheDir, options, onVerifiedDownload);
     } catch (error) {
       assertActive?.();
       throw error;
@@ -77,7 +77,7 @@ export function createAssetDownloader(native, assertActive) {
   };
 }
 
-function downloadAssets(plan, cacheDir, options = {}) {
+function downloadAssets(plan, cacheDir, options, onVerifiedDownload) {
   return new Promise((resolve, reject) => {
     let next = 0;
     let activeLanguageDownloads = 0;
@@ -147,7 +147,7 @@ function downloadAssets(plan, cacheDir, options = {}) {
         if (languageAsset) activeLanguageDownloads += 1;
         let lease;
         try {
-          lease = acquireDownload(asset, cacheDir);
+          lease = acquireDownload(asset, cacheDir, onVerifiedDownload);
           activeLeases.add(lease);
           await lease.promise;
         } catch (error) {
@@ -214,7 +214,7 @@ function isRequiredLanguagePath(path) {
   return isLanguagePath(path) && !optionalBytecodeLanguageId(path);
 }
 
-function acquireDownload(asset, cacheDir) {
+function acquireDownload(asset, cacheDir, onVerifiedDownload) {
   validatePlanAsset(asset);
   const target = resolve(cacheDir, asset.digest);
   const key = `${target}:${protectedSelected() ? "protected" : "public"}`;
@@ -222,7 +222,13 @@ function acquireDownload(asset, cacheDir) {
   if (!entry) {
     const controller = new AbortController();
     entry = { controller, promise: null, waiters: 0, tempCleanup: undefined };
-    entry.promise = downloadAsset(asset, target, controller.signal, entry).finally(() => {
+    const transfer = downloadAsset(asset, target, controller.signal, entry);
+    const observed = onVerifiedDownload
+      ? transfer.then(() => {
+          if (!controller.signal.aborted) onVerifiedDownload(asset.path);
+        })
+      : transfer;
+    entry.promise = observed.finally(() => {
       if (inFlight.get(key) === entry) inFlight.delete(key);
     });
     inFlight.set(key, entry);

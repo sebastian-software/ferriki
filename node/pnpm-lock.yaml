@@ -61,6 +61,9 @@ catalogs:
       specifier: 3.4.0
       version: 3.4.0
   default:
+    '@sebastian-software/app-tracking':
+      specifier: 0.8.0
+      version: 0.8.0
     cson-parser:
       specifier: 4.0.9
       version: 4.0.9
@@ -607,6 +610,9 @@ importers:
         version: 3.5.47(typescript@5.9.3)
   ferriki:
     devDependencies:
+      '@sebastian-software/app-tracking':
+        specifier: 'catalog:'
+        version: 0.8.0
       '@types/node':
         specifier: catalog:types
         version: 25.3.3
@@ -3144,6 +3150,12 @@ packages:
       - x64
     os:
       - win32
+  '@sebastian-software/app-tracking@0.8.0':
+    resolution:
+      integrity: >-
+        sha512-qh3UaThwWeIDD8Y6jb/9m61vrLGHVPTZm/rbtry/1TJBYLsIk9Qv1QihW0abjM8eTTgSBD9d6jVnV3ZRs5n3PQ==
+    engines:
+      node: ^22.0.0 || ^24.0.0 || ^26.0.0
   '@shikijs/core@4.5.0':
     resolution:
       integrity: >-
@@ -7242,6 +7254,7 @@ snapshots:
     optional: true
   '@rollup/rollup-win32-x64-msvc@4.70.0':
     optional: true
+  '@sebastian-software/app-tracking@0.8.0': {}
   '@shikijs/core@4.5.0':
     dependencies:
       '@shikijs/primitive': 4.5.0

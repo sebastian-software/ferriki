@@ -268,3 +268,169 @@ fn content_addressed_checkout_loads_without_a_release_commit() {
     assert!(mirror.requests() > 0);
     let _ = std::fs::remove_dir_all(cache);
 }
+
+#[cfg(feature = "usage-reporting")]
+#[test]
+fn reporting_distinguishes_downloads_dependency_loads_and_cached_use() {
+    use ferriki::reporting::{CiConsent, ReportingOptions, UsageReporter};
+    use serde_json::Value;
+
+    // Run the fixture with its own environment so the CI permission and veto
+    // cases cannot affect other remote tests in this executable.
+    const CHILD: &str = "FERRIKI_TEST_REPORTING_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        for veto in ["0", "1"] {
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "reporting_distinguishes_downloads_dependency_loads_and_cached_use",
+                    "--nocapture",
+                ])
+                .env(CHILD, veto)
+                .env("CI", "1")
+                .env("APP_TRACKING_CI", "telemetry-v1")
+                .env("DO_NOT_TRACK", veto)
+                .env("FERRIKI_ASSETS_REMOTE", "0")
+                .env_remove("APP_TRACKING_TELEMETRY")
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr),
+            );
+        }
+        return;
+    }
+
+    let mirror = Mirror::start();
+    let root = temp_cache();
+    let cache = root.join("cache");
+    let state = root.join("reporting");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut directory = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        directory.mode(0o700);
+    }
+    directory.create(&state).unwrap();
+    let mut options = ReportingOptions::new(&state);
+    options.origin = "http://127.0.0.1:1".into();
+    let reporting = UsageReporter::for_ci(options.clone()).unwrap();
+    let rows = |reporting: &UsageReporter| {
+        let preview: Value = serde_json::from_str(&reporting.preview().unwrap()).unwrap();
+        preview["open"].as_array().unwrap().clone()
+    };
+
+    let make_highlighter = |settings, reporting: UsageReporter| {
+        Highlighter::builder()
+            .with_assets(StandardAssetCatalogs::remote_with_usage_reporting(
+                settings,
+                reporting.clone(),
+            )?)
+            .with_usage_reporting(reporting)
+            .build()
+    };
+    let mut highlighter = make_highlighter(settings(&mirror, &cache), reporting.clone()).unwrap();
+    assert!(std::fs::read_dir(&state).unwrap().next().is_none());
+    if std::env::var(CHILD).unwrap() == "1" {
+        assert!(UsageReporter::enable_ci_reporting(options, CiConsent::Informed).is_err());
+        highlighter
+            .highlight("<p>fixture</p>", "html", "nord")
+            .unwrap();
+        assert!(rows(&reporting).is_empty());
+        assert!(std::fs::read_dir(&state).unwrap().next().is_none());
+        std::fs::remove_dir_all(&root).unwrap();
+        return;
+    }
+
+    assert!(
+        highlighter
+            .highlight("<p>fixture</p>", "html", "nord")
+            .is_ok()
+    );
+    assert!(rows(&reporting).is_empty());
+    assert!(std::fs::read_dir(&state).unwrap().next().is_none());
+    assert!(
+        UsageReporter::enable_ci_reporting(options.clone(), CiConsent::Informed)
+            .unwrap()
+            .collect_opt_in
+    );
+
+    let reporting = UsageReporter::for_ci(options).unwrap();
+    let preloaded = StandardAssetCatalogs::remote_with_usage_reporting(
+        settings(&mirror, &root.join("preload")),
+        reporting.clone(),
+    )
+    .unwrap();
+    Highlighter::builder()
+        .with_assets(preloaded)
+        .with_usage_reporting(reporting.clone())
+        .load_languages(["html"])
+        .load_themes(["nord"])
+        .build()
+        .unwrap();
+    assert!(rows(&reporting).is_empty());
+
+    // Refill a fresh cache, then use an alias through a warm, offline one.
+    let cold_cache = root.join("cold");
+    let request_start = mirror.requests();
+    let mut cold = make_highlighter(settings(&mirror, &cold_cache), reporting.clone()).unwrap();
+    assert!(cold.load_language("html").unwrap());
+    assert!(cold.load_theme("nord").unwrap());
+    let transfers = (mirror.requests() - request_start) as u64;
+    let observed = rows(&reporting);
+    assert_eq!(
+        observed
+            .iter()
+            .filter(|row| row["metric"] == "resource.download")
+            .map(|row| row["count"].as_u64().unwrap())
+            .sum::<u64>(),
+        transfers,
+    );
+    let has_use = |rows: &[Value], language: &str, source: &str| {
+        rows.iter().any(|row| {
+            row["metric"] == "language.use"
+                && row["dimensions"]["language"] == language
+                && row["dimensions"]["source"] == source
+                && row["count"] == 1
+        })
+    };
+    assert!(has_use(&observed, "javascript", "dependency"));
+    assert!(!has_use(&observed, "html", "explicit"));
+    assert!(!has_use(&observed, "javascript", "explicit"));
+
+    let before_warm = mirror.requests();
+    let mut warm = make_highlighter(
+        settings(&mirror, &cold_cache).with_remote(Some(false)),
+        reporting.clone(),
+    )
+    .unwrap();
+    warm.highlight("<p>fixture</p>", "html", "nord").unwrap();
+    warm.highlight("const fixture = 1", "js", "nord").unwrap();
+    warm.highlight("const fixture = 2", "javascript", "nord")
+        .unwrap();
+    assert_eq!(mirror.requests(), before_warm);
+    let observed = rows(&reporting);
+    assert!(has_use(&observed, "html", "explicit"));
+    assert!(has_use(&observed, "javascript", "explicit"));
+    assert!(has_use(&observed, "javascript", "dependency"));
+    assert!(!reporting.flush_in_background().unwrap());
+
+    mirror.replace("themes/vitesse-light.fktheme", Some(b"corrupt".to_vec()));
+    assert_eq!(
+        cold.load_theme("vitesse-light").unwrap_err().kind(),
+        ErrorKind::AssetIntegrity
+    );
+    assert_eq!(rows(&reporting), observed);
+    reporting.withdraw().unwrap();
+    assert!(rows(&reporting).is_empty());
+    assert!(warm.highlight("const fixture = 3", "js", "nord").is_ok());
+    assert!(rows(&reporting).is_empty());
+    reporting.delete().unwrap();
+    assert!(reporting.status().unwrap().deletion_pending);
+    assert!(!reporting.flush_in_background().unwrap());
+    std::fs::remove_dir_all(&root).unwrap();
+}

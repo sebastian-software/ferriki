@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-27
+Last updated: 2026-12-08
 
 ## Context
 
@@ -177,6 +177,10 @@ migration; protected mode fails closed rather than falling back to it.
   themes. The dated 0.4 package-size measurements above remain historical evidence.
 
 ## History
+
+- 2026-12-08: Expose the successful transfer boundary for explicit
+  [usage reporting](0024-opt-in-usage-reporting.md). Keep cache and retry
+  decisions in the asset host; reporting uses its own endpoint.
 
 - 2026-11-27: Reuse SHA-256-verified payloads through a bounded one-shot handoff
   between planning/prefetch and immediate catalog decoding in the internal Node

@@ -1,3 +1,5 @@
+import type { UsageReporter } from "../reporting.mjs";
+
 export interface LanguageRegistration {
   name: string;
   scopeName: string;
@@ -90,6 +92,8 @@ export interface HighlighterOptions {
   /** Default hooks. A call's `transformers` replaces these; `[]` disables them. */
   transformers?: readonly ShikiTransformer[];
   assets?: AssetOptions;
+  /** Explicit optional reporting session shared with the host's settings controls. */
+  usageReporting?: UsageReporter;
 }
 
 export interface HighlighterSyncOptions {
@@ -104,6 +108,8 @@ export interface HighlighterSyncOptions {
   transformers?: readonly ShikiTransformer[];
   /** A synchronous highlighter never downloads; it loads only cached payloads. */
   assets?: AssetOptions;
+  /** Explicit optional reporting session shared with the host's settings controls. */
+  usageReporting?: UsageReporter;
 }
 
 export interface HighlightOptions {

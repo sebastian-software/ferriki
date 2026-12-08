@@ -29,6 +29,7 @@ changes the record first.
 | [0021](0021-precompiled-pattern-sidecars.md)              | Ship optional precompiled pattern sidecars                        | Accepted |
 | [0022](0022-cooperating-prepared-language-packages.md)    | Delegate prepared scanners to their language packages             | Accepted |
 | [0023](0023-shared-native-npm-tooling.md)                 | Share native npm tooling through Ferramenta                       | Accepted |
+| [0024](0024-opt-in-usage-reporting.md)                    | Explicit usage reporting for Rust and Node hosts                 | Accepted |
 
 Other decision records:
 

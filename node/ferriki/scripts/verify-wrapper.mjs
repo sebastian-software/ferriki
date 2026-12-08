@@ -12,6 +12,8 @@ const required = [
   join(pkgDir, "macro.d.mts"),
   join(pkgDir, "react-macro.mjs"),
   join(pkgDir, "react-macro.d.mts"),
+  join(pkgDir, "reporting.mjs"),
+  join(pkgDir, "reporting.d.mts"),
   join(pkgDir, "web-component.mjs"),
   join(pkgDir, "web-component.d.mts"),
   join(pkgDir, "web-component-server.mjs"),
@@ -21,6 +23,7 @@ const required = [
   join(pkgDir, "src", "index.mjs"),
   join(pkgDir, "src", "asset-download.mjs"),
   join(pkgDir, "src", "protected-assets.mjs"),
+  join(pkgDir, "src", "reporting-hooks.mjs"),
 ];
 
 for (const file of required) await access(file);

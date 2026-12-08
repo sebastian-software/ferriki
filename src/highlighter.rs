@@ -14,6 +14,8 @@ use serde_json::Value;
 
 use crate::asset_catalog::StandardAssetCatalogs;
 use crate::render::{RenderOptions, render_html_lines};
+#[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+use crate::reporting::UsageReporter;
 use crate::theme_data::{ThemeData, parse_theme_data, parse_theme_object};
 use crate::tokens::{
     HighlightThemeMetadata, HighlightThemeToken, HighlightThemeTokenStyle, HighlightToken,
@@ -27,6 +29,8 @@ use crate::{Error, ErrorKind, Result};
 #[doc(hidden)]
 pub struct HighlighterCore {
     standard_assets: Option<StandardAssetCatalogs>,
+    #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+    reporting: Option<UsageReporter>,
     registry: SyncRegistry,
     aliases: BTreeMap<String, String>,
     loaded_language_ids: BTreeSet<String>,
@@ -114,6 +118,8 @@ pub struct HighlighterBuilder {
     languages: Vec<String>,
     themes: Vec<String>,
     regex_mode: Option<ferriki_textmate::RegexMode>,
+    #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+    reporting: Option<UsageReporter>,
 }
 
 impl Highlighter {
@@ -149,6 +155,8 @@ impl Highlighter {
                 .map(|token| &mut token.offset),
             code,
         )?;
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        self.core.report_language_use(language);
         Ok(result)
     }
 
@@ -207,6 +215,8 @@ impl Highlighter {
                 .map(|token| &mut token.offset),
             code,
         )?;
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        self.core.report_language_use(language);
         Ok(result)
     }
 
@@ -221,7 +231,7 @@ impl Highlighter {
         theme: &str,
         render_options: &RenderOptions,
     ) -> Result<String> {
-        self.core.highlight_to_html(
+        let html = self.core.highlight_to_html(
             code,
             language,
             theme,
@@ -229,7 +239,10 @@ impl Highlighter {
                 render_options.style_mode == crate::StyleMode::Classes,
             ),
             render_options,
-        )
+        )?;
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        self.core.report_language_use(language);
+        Ok(html)
     }
 
     /// Highlights directly to escaped, balanced inner HTML per source line.
@@ -244,13 +257,16 @@ impl Highlighter {
         render_options: &RenderOptions,
     ) -> Result<HighlightedLines> {
         if render_options.style_mode == crate::StyleMode::Inline {
-            return self.core.highlight_html_lines_inline(
+            let lines = self.core.highlight_html_lines_inline(
                 code,
                 language,
                 theme,
                 &TokenizeOptions::default(),
                 render_options,
-            );
+            )?;
+            #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+            self.core.report_language_use(language);
+            return Ok(lines);
         }
         let tokens = self.core.tokenize(
             code,
@@ -259,6 +275,8 @@ impl Highlighter {
             &TokenizeOptions::default().with_preserve_scope_boundaries(true),
         )?;
         let lines = render_html_lines(&tokens, render_options);
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        self.core.report_language_use(language);
         Ok(HighlightedLines {
             lines,
             foreground: tokens.foreground,
@@ -281,7 +299,10 @@ impl Highlighter {
             theme,
             &TokenizeOptions::default().with_preserve_scope_boundaries(true),
         )?;
-        Ok(crate::render_html_with_css(&result, render_options))
+        let html = crate::render_html_with_css(&result, render_options);
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        self.core.report_language_use(language);
+        Ok(html)
     }
 
     /// Loads a standard language and its dependencies; returns false if absent.
@@ -360,6 +381,13 @@ impl HighlighterBuilder {
         self
     }
 
+    /// Observes successful language use through this explicit reporting session.
+    #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+    pub fn with_usage_reporting(mut self, reporting: UsageReporter) -> Self {
+        self.reporting = Some(reporting);
+        self
+    }
+
     /// Eagerly loads these languages while building the highlighter.
     pub fn load_languages<I, S>(mut self, languages: I) -> Self
     where
@@ -405,6 +433,18 @@ impl HighlighterBuilder {
                 ));
             }
         }
+        #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+        {
+            core.reporting = self.reporting;
+        }
+        #[cfg(all(
+            feature = "remote",
+            feature = "usage-reporting",
+            not(target_arch = "wasm32")
+        ))]
+        if let Some(assets) = &core.standard_assets {
+            assets.enable_download_reporting();
+        }
         Ok(Highlighter { core })
     }
 }
@@ -431,6 +471,8 @@ impl HighlighterCore {
     pub fn new_with_regex_mode(regex_mode: ferriki_textmate::RegexMode) -> Result<Self> {
         Ok(Self {
             standard_assets: None,
+            #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+            reporting: None,
             registry: SyncRegistry::new(None, None).map_err(theme_error)?,
             aliases: BTreeMap::new(),
             loaded_language_ids: BTreeSet::new(),
@@ -903,6 +945,12 @@ impl HighlighterCore {
         for (asset, raw_grammar) in staged {
             self.register_loaded_grammar(&asset, raw_grammar);
             self.refresh_injections(&asset.scope_name);
+            #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+            if asset.scope_name != scope
+                && let Some(reporting) = &self.reporting
+            {
+                reporting.language(&asset.id, true);
+            }
         }
         Ok(Some(scope))
     }
@@ -1005,6 +1053,31 @@ impl HighlighterCore {
             .into_iter()
             .collect();
         self.registry.set_injections(target_scope, injections);
+    }
+
+    #[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+    fn report_language_use(&self, requested: &str) {
+        if let Some(reporting) = &self.reporting
+            && let Some(id) = self.registered_standard_language(requested)
+        {
+            reporting.language(id, false);
+        }
+    }
+
+    pub fn registered_standard_language(&self, requested: &str) -> Option<&str> {
+        let catalogs = self.standard_assets.as_ref()?;
+        let id = catalogs.languages.resolve_id(requested)?;
+        (self.loaded_language_ids.contains(id)
+            && !self.loaded_custom_language_ids.contains(id)
+            && self.resolve_scope(requested).as_deref() == catalogs.languages.scope_name(id))
+        .then_some(id)
+    }
+
+    pub fn loaded_standard_languages(&self) -> impl Iterator<Item = &str> {
+        self.loaded_language_ids
+            .iter()
+            .filter(|id| !self.loaded_custom_language_ids.contains(*id))
+            .map(String::as_str)
     }
 
     pub fn resolve_scope(&self, requested: &str) -> Option<String> {

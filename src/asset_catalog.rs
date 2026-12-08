@@ -16,6 +16,13 @@ use std::sync::Arc;
 use crate::asset_source::InternalVerifiedSource;
 use crate::{AssetMetadata, AssetSource, Error, ErrorKind, Result};
 
+#[cfg(all(
+    feature = "remote",
+    feature = "usage-reporting",
+    not(target_arch = "wasm32")
+))]
+use std::sync::atomic::{AtomicBool, Ordering};
+
 /// Lazy, cached standard language and theme catalogs passed to
 /// [`crate::HighlighterBuilder::with_assets`].
 ///
@@ -26,6 +33,12 @@ use crate::{AssetMetadata, AssetSource, Error, ErrorKind, Result};
 pub struct StandardAssetCatalogs {
     pub(crate) languages: LanguageAssetCatalog,
     pub(crate) themes: ThemeAssetCatalog,
+    #[cfg(all(
+        feature = "remote",
+        feature = "usage-reporting",
+        not(target_arch = "wasm32")
+    ))]
+    download_reporting: Option<Arc<AtomicBool>>,
 }
 
 impl std::fmt::Debug for StandardAssetCatalogs {
@@ -47,6 +60,12 @@ impl StandardAssetCatalogs {
     /// [`Self::from_release_manifest`] for digest-verified offline catalogs.
     pub fn load_from_root(root_dir: &Path) -> Result<Self> {
         Ok(Self {
+            #[cfg(all(
+                feature = "remote",
+                feature = "usage-reporting",
+                not(target_arch = "wasm32")
+            ))]
+            download_reporting: None,
             languages: LanguageAssetCatalog::load_from_dir(&root_dir.join("languages"))?,
             themes: ThemeAssetCatalog::load_from_dir(&root_dir.join("themes"))?,
         })
@@ -64,6 +83,12 @@ impl StandardAssetCatalogs {
         theme_assets: impl IntoIterator<Item = (String, Cow<'static, [u8]>)>,
     ) -> Result<Self> {
         Ok(Self {
+            #[cfg(all(
+                feature = "remote",
+                feature = "usage-reporting",
+                not(target_arch = "wasm32")
+            ))]
+            download_reporting: None,
             languages: LanguageAssetCatalog::from_embedded(
                 language_manifest,
                 language_assets.into_iter().collect(),
@@ -102,6 +127,31 @@ impl StandardAssetCatalogs {
     /// variables.
     #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
     pub fn remote(settings: RemoteAssets) -> Result<Self> {
+        Self::remote_inner(
+            settings,
+            #[cfg(feature = "usage-reporting")]
+            None,
+        )
+    }
+
+    /// Loads the standard remote catalogs and observes completed verified downloads.
+    #[cfg(all(
+        feature = "remote",
+        feature = "usage-reporting",
+        not(target_arch = "wasm32")
+    ))]
+    pub fn remote_with_usage_reporting(
+        settings: RemoteAssets,
+        reporting: crate::reporting::UsageReporter,
+    ) -> Result<Self> {
+        Self::remote_inner(settings, Some(reporting))
+    }
+
+    #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+    fn remote_inner(
+        settings: RemoteAssets,
+        #[cfg(feature = "usage-reporting")] reporting: Option<crate::reporting::UsageReporter>,
+    ) -> Result<Self> {
         const LANGUAGES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/languages.fkindex"));
         const THEMES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/themes.fkindex"));
         const RELEASE: &str = include_str!(concat!(env!("OUT_DIR"), "/release-manifest.json"));
@@ -115,8 +165,36 @@ impl StandardAssetCatalogs {
         let resolved = settings.resolve(&release, |key| std::env::var(key).ok())?;
         let cache_dir = resolved.cache_dir.clone();
         let source = RemoteAssetSource::new(&release, resolved, true)?;
-        Self::from_verified_release_manifest(LANGUAGES, THEMES, &release, source)
-            .map(|catalogs| catalogs.with_decoded_cache(cache_dir))
+        #[cfg(feature = "usage-reporting")]
+        let (source, download_reporting) = match reporting {
+            Some(reporting) => {
+                let active = Arc::new(AtomicBool::new(false));
+                (
+                    source.with_usage_reporting(reporting, Arc::clone(&active)),
+                    Some(active),
+                )
+            }
+            None => (source, None),
+        };
+        let catalogs = Self::from_verified_release_manifest(LANGUAGES, THEMES, &release, source)?
+            .with_decoded_cache(cache_dir);
+        #[cfg(feature = "usage-reporting")]
+        let catalogs = Self {
+            download_reporting,
+            ..catalogs
+        };
+        Ok(catalogs)
+    }
+
+    #[cfg(all(
+        feature = "remote",
+        feature = "usage-reporting",
+        not(target_arch = "wasm32")
+    ))]
+    pub(crate) fn enable_download_reporting(&self) {
+        if let Some(active) = &self.download_reporting {
+            active.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Creates lazy, verified catalogs backed by a crate-internal source that
@@ -199,6 +277,12 @@ impl StandardAssetCatalogs {
         }
         let metadata = Arc::new(metadata);
         Ok(Self {
+            #[cfg(all(
+                feature = "remote",
+                feature = "usage-reporting",
+                not(target_arch = "wasm32")
+            ))]
+            download_reporting: None,
             languages: LanguageAssetCatalog::from_manifest(
                 languages,
                 AssetStore::Verified {

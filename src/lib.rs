@@ -35,6 +35,10 @@ mod precompiled_cache;
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 mod remote;
 mod render;
+/// Explicit, tool-scoped usage reporting for native Rust hosts.
+#[cfg(all(feature = "usage-reporting", not(target_arch = "wasm32")))]
+#[cfg_attr(docsrs, doc(cfg(feature = "usage-reporting")))]
+pub mod reporting;
 mod theme_data;
 mod tokens;
 

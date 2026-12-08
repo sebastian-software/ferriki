@@ -26,6 +26,7 @@ assert.deepEqual(Object.keys(packageJson.exports).sort(), [
   "./macro",
   "./package.json",
   "./react/macro",
+  "./reporting",
   "./web-component",
   "./web-component/server",
 ]);
@@ -61,5 +62,9 @@ assert.equal(
   componentServer.renderCodeElementShadows("<main></main>", { blocks: {} }),
   "<main></main>",
 );
+
+const reporting = await import("../ferriki/reporting.mjs");
+assert.deepEqual(Object.keys(reporting).sort(), ["DEFAULT_ORIGIN", "UsageReporter"]);
+assert.equal(Object.hasOwn(ferriki, "UsageReporter"), false);
 
 console.log("Ferriki public export surface verified");

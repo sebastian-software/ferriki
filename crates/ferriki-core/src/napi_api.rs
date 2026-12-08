@@ -88,6 +88,23 @@ impl FerrikiHighlighter {
         self.core.borrow().loaded_languages()
     }
 
+    #[napi(js_name = "registeredStandardLanguage")]
+    pub fn registered_standard_language(&self, language: String) -> Option<String> {
+        self.core
+            .borrow()
+            .registered_standard_language(&language)
+            .map(str::to_owned)
+    }
+
+    #[napi(js_name = "getLoadedStandardLanguages")]
+    pub fn get_loaded_standard_languages(&self) -> Vec<String> {
+        self.core
+            .borrow()
+            .loaded_standard_languages()
+            .map(str::to_owned)
+            .collect()
+    }
+
     #[napi(js_name = "getHtmlRenderData", ts_return_type = "HtmlRenderData")]
     pub fn get_html_render_data(
         &self,

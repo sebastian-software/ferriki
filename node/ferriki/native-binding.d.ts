@@ -10,6 +10,8 @@ export declare class FerrikiHighlighter {
   resolveGrammarScope(language: string): string | null;
   getLoadedGrammarScopes(): Array<string>;
   getLoadedLanguages(): Array<string>;
+  registeredStandardLanguage(language: string): string | null;
+  getLoadedStandardLanguages(): Array<string>;
   getHtmlRenderData(code: string, options: NativeTokenOptions): HtmlRenderData;
   getHtmlRenderDataWithThemes(code: string, options: NativeTokenOptions): HtmlRenderDataWithThemes;
   codeToHtml(code: string, options: NativeHighlightOptions): string;

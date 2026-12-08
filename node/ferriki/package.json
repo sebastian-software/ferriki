@@ -43,10 +43,13 @@
     "platforms.mjs",
     "react-macro.d.mts",
     "react-macro.mjs",
+    "reporting.d.mts",
+    "reporting.mjs",
     "src/api.d.mts",
     "src/asset-download.mjs",
     "src/index.mjs",
     "src/protected-assets.mjs",
+    "src/reporting-hooks.mjs",
     "src/theme-tokens.mjs",
     "transformers.mjs",
     "web-component-server.d.mts",
@@ -80,6 +83,10 @@
       "types": "./web-component-server.d.mts",
       "default": "./web-component-server.mjs"
     },
+    "./reporting": {
+      "types": "./reporting.d.mts",
+      "default": "./reporting.mjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -88,7 +95,16 @@
     "build:native": "node ./scripts/build-native.mjs"
   },
   "devDependencies": {
+    "@sebastian-software/app-tracking": "catalog:",
     "@types/node": "catalog:types"
+  },
+  "peerDependencies": {
+    "@sebastian-software/app-tracking": "0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@sebastian-software/app-tracking": {
+      "optional": true
+    }
   },
   "optionalDependencies": {
     "@ferriki/darwin-arm64": "1.4.2",
