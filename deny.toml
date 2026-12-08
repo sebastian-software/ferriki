@@ -26,6 +26,13 @@ confidence-threshold = 0.9
 crate = "webpki-root-certs"
 allow = ["CDLA-Permissive-2.0"]
 
+# The opt-in App Tracking SDK uses ureq's bundled Mozilla root store as
+# certificate data for reporting. Ferriki asset TLS continues to select
+# the operating system's trust store.
+[[licenses.exceptions]]
+crate = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
+
 [bans]
 multiple-versions = "warn"
 # The workspace crates depend on each other by path and version. Path-only

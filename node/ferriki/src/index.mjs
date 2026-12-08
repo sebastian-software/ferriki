@@ -26,6 +26,7 @@ import {
   splitTokensAtDecorations,
 } from "../transformers.mjs";
 import { createAssetDownloader, normalizeAssetBaseUrl } from "./asset-download.mjs";
+import { reportingHooks } from "./reporting-hooks.mjs";
 import { alignThemeTokens, tokenStyle } from "./theme-tokens.mjs";
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -40,6 +41,7 @@ const MAX_REGISTRATION_ITEMS = 20_000;
 const GRAMMAR_STATE_CONTINUATION = Symbol("ferriki.grammar-state-continuation");
 const GRAMMAR_STATE_CAPTURE = Symbol("ferriki.grammar-state-capture");
 const LOAD_ASSETS_BATCH = Symbol("ferriki.load-assets-batch");
+const ENABLE_USAGE_REPORTING = Symbol("ferriki.enable-usage-reporting");
 let singleton;
 const disposedHighlighters = new WeakSet();
 
@@ -65,13 +67,14 @@ export function ferrikiVersion() {
 export async function createHighlighter(options = {}) {
   options = validateHighlighterOptions(options);
   const { langs = [], themes = [], ...coreOptions } = options;
-  const highlighter = createHighlighterCoreSync(coreOptions);
+  const highlighter = createSyncHighlighter(coreOptions);
   try {
     const [languages, resolvedThemes] = await Promise.all([
       resolveRegistrations(langs),
       resolveRegistrations(themes),
     ]);
     await highlighter[LOAD_ASSETS_BATCH](languages, resolvedThemes);
+    highlighter[ENABLE_USAGE_REPORTING]();
     return highlighter;
   } catch (error) {
     highlighter.dispose();
@@ -83,7 +86,19 @@ export const createHighlighterCore = createHighlighter;
 export const createShikiPrimitiveAsync = createHighlighter;
 
 export function createHighlighterCoreSync(options = {}) {
+  const highlighter = createSyncHighlighter(options);
+  highlighter[ENABLE_USAGE_REPORTING]();
+  return highlighter;
+}
+
+function createSyncHighlighter(options) {
   options = validateHighlighterOptions(options);
+  const reportingConfiguration = reportingHooks.get(options.usageReporting);
+  if (options.usageReporting !== undefined && !reportingConfiguration)
+    throw new ShikiError(
+      "Highlighter option \`usageReporting\` must be a UsageReporter",
+      "ERR_USAGE",
+    );
   let defaultTransformers = sortTransformers(options.transformers);
   const assets = resolveAssetOptions(options.assets);
   let native;
@@ -112,6 +127,8 @@ export function createHighlighterCoreSync(options = {}) {
   const loadedThemes = new Set();
   const loadedStandardThemes = new Set();
   let downloadStandardAssets = createAssetDownloader(native, assertActive);
+  let reporting;
+  let observeRenderedLanguage;
   const languageAliases = new Map(Object.entries(options.langAlias || {}));
   const pendingPrefetchLangCounts = new Map();
   const pendingPrefetchThemeCounts = new Map();
@@ -136,6 +153,19 @@ export function createHighlighterCoreSync(options = {}) {
     return language;
   }
 
+  function observeStandardLoad(requested, load) {
+    if (!reporting || !native.getLoadedStandardLanguages) return load();
+    const before = new Set(native.getLoadedStandardLanguages());
+    const scope = load();
+    if (scope) {
+      const explicit = native.registeredStandardLanguage(requested);
+      for (const id of native.getLoadedStandardLanguages()) {
+        if (id !== explicit && !before.has(id)) reporting.language(id, "dependency");
+      }
+    }
+    return scope;
+  }
+
   function loadLanguageSync(...inputs) {
     assertActive();
     for (const registration of resolveSyncRegistrations(inputs)) {
@@ -152,7 +182,7 @@ export function createHighlighterCoreSync(options = {}) {
       } else {
         assertActive();
         scope = callNativeOperation(`Ferriki could not load language \`${resolved}\``, () =>
-          native.loadStandardGrammar(resolved),
+          observeStandardLoad(resolved, () => native.loadStandardGrammar(resolved)),
         );
       }
       if (!scope)
@@ -427,7 +457,7 @@ export function createHighlighterCoreSync(options = {}) {
       ) {
         if (
           !callNativeOperation(`Ferriki could not load language \`${language}\``, () =>
-            native.resolveGrammarScope(language),
+            observeStandardLoad(language, () => native.resolveGrammarScope(language)),
           )
         )
           throw new ShikiError(
@@ -465,6 +495,7 @@ export function createHighlighterCoreSync(options = {}) {
       ? true
       : undefined;
     assertActive();
+    observeRenderedLanguage?.(language);
     // Construct the native option shape explicitly with fixed properties so
     // V8 keeps a single monomorphic hidden class without dictionary transitions.
     return {
@@ -830,6 +861,23 @@ export function createHighlighterCoreSync(options = {}) {
     return eligible;
   }
 
+  function withReporting(render) {
+    return (code, options) => {
+      const previous = observeRenderedLanguage;
+      let language;
+      observeRenderedLanguage = (id) => {
+        language = native.registeredStandardLanguage?.(id);
+      };
+      try {
+        const output = render(code, options);
+        if (language) reporting.language(language, "explicit");
+        return output;
+      } finally {
+        observeRenderedLanguage = previous;
+      }
+    };
+  }
+
   const highlighter = {
     codeToHtmlWithCss(code, options) {
       assertActive();
@@ -913,6 +961,14 @@ export function createHighlighterCoreSync(options = {}) {
     loadTheme,
     loadThemeSync,
     [LOAD_ASSETS_BATCH]: loadAssetsBatch,
+    [ENABLE_USAGE_REPORTING]() {
+      if (!reportingConfiguration) return;
+      reporting = reportingConfiguration;
+      downloadStandardAssets = createAssetDownloader(native, assertActive, reporting.download);
+      highlighter.codeToHtml = withReporting(highlighter.codeToHtml);
+      highlighter.codeToHtmlWithCss = withReporting(highlighter.codeToHtmlWithCss);
+      highlighter.getLastGrammarState = withReporting(highlighter.getLastGrammarState);
+    },
     resolveLangAlias: resolveAlias,
     getLastGrammarState: getGrammarState,
     dispose() {

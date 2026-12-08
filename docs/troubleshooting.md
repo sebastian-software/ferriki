@@ -138,3 +138,11 @@ language or theme is used, sending an ordinary HTTPS request for that file.
 Its `User-Agent` names the Ferriki version: `ferriki/<version> (node)` from
 the npm package, `ferriki/<version>` from the Rust crate.
 Set `FERRIKI_ASSETS_REMOTE=0`, or use a mirror, to avoid it.
+
+## Optional usage reporting
+
+The SDK requires an explicit grant in a private state directory. Use the
+reporter's status to inspect the effective choice and whether deletion is
+pending. If you have requested deletion and are offline, schedule delivery
+again with the same state directory once online. See
+[usage reporting](usage-reporting.md) for Rust and Node setup and controls.

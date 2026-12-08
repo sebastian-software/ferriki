@@ -15,6 +15,7 @@ import { createHighlighter, createHighlighterCoreSync } from "../ferriki/index.m
 import { loadFerrikiNativeBinding } from "../ferriki/native.mjs";
 import { payloadPath } from "../ferriki/scripts/asset-path.mjs";
 import { createAssetDownloader, matchesCachedAsset } from "../ferriki/src/asset-download.mjs";
+import { checkReporting } from "./fixtures/check-reporting.mjs";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const repoAssets = fileURLToPath(new URL("../../assets/standard/", import.meta.url));
@@ -38,6 +39,7 @@ const remotePath = (key) => `/${payloadPath(key, release.assets[key])}`;
 const requests = [];
 const requestTimes = [];
 const userAgents = new Set();
+const reportingHeadersOnMirror = [];
 const replaced = new Map();
 const missing = new Set();
 const delayed = new Set();
@@ -49,6 +51,8 @@ const server = createServer(async (request, response) => {
   requests.push(request.url);
   requestTimes.push(performance.now());
   userAgents.add(request.headers["user-agent"]);
+  if (request.headers.authorization || request.headers["app-tracking-tool"])
+    reportingHeadersOnMirror.push(request.url);
   const relative = remotePaths.get(request.url);
   if (!relative || missing.has(relative)) {
     response.writeHead(404).end();
@@ -545,6 +549,8 @@ try {
     if (previousEnvRemote === undefined) delete process.env.FERRIKI_ASSETS_REMOTE;
     else process.env.FERRIKI_ASSETS_REMOTE = previousEnvRemote;
   }
+  await checkReporting({ baseUrl, tempRoot, requests, transientReplies, replaced });
+  assert.deepEqual(reportingHeadersOnMirror, [], "the mirror sees no reporting headers");
 } finally {
   await writeFile(packageReleasePath, originalPackageRelease);
   await new Promise((resolve, reject) =>

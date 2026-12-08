@@ -110,6 +110,7 @@ highlighter is no longer needed.
 | `langAlias`      | `Record<string, string>`             | Per-highlighter aliases. Circular aliases throw `ShikiError`.                                   |
 | `transformers`   | `ShikiTransformer[]`                 | JavaScript-only callbacks that inspect or change data during HTML rendering.                    |
 | `assets`         | `AssetOptions`                       | Where standard grammars and themes come from; see below.                                        |
+| `usageReporting` | `UsageReporter`                      | Optional session configured by the host. See [usage reporting](./usage-reporting.md).            |
 | `regexPrefilter` | `boolean`                            | Regex prefiltering (default `true`); `false` avoids construction for a short-lived highlighter. |
 | `regexMode`      | `RegexMode`                          | Explicit regex policy (`'off' \| 'auto' \| 'eager' \| 'prepared'`); source modes skip prepared standard assets. Mutually exclusive with `regexPrefilter`. |
 

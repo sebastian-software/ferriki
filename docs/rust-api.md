@@ -379,6 +379,12 @@ let mut highlighter = Highlighter::builder()
   wasm32. [`examples/remote_assets.rs`](../examples/remote_assets.rs) runs it
   end to end.
 
+## Optional usage reporting
+
+Enable the separate `usage-reporting` feature and attach an explicit reporter
+to a highlighter. See [usage reporting](./usage-reporting.md) for the controls
+and host worker setup.
+
 ## Ferromark adapter contract
 
 Ferriki owns grammar resolution, tokenization, theme application, and escaping

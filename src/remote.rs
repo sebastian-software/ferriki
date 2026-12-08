@@ -129,6 +129,11 @@ impl RemoteAssets {
 /// Fetches, verifies and caches payloads named in a release manifest.
 pub(crate) struct RemoteAssetSource {
     payloads: HashMap<AssetDigest, (String, u64)>,
+    #[cfg(feature = "usage-reporting")]
+    reporting: Option<(
+        crate::reporting::UsageReporter,
+        Arc<std::sync::atomic::AtomicBool>,
+    )>,
     settings: ResolvedAssetSettings,
     storage_layout: Option<String>,
     agent: ureq::Agent,
@@ -167,6 +172,8 @@ impl RemoteAssetSource {
             .new_agent();
         Ok(Self {
             payloads,
+            #[cfg(feature = "usage-reporting")]
+            reporting: None,
             settings,
             storage_layout: release.storage_layout.clone(),
             agent,
@@ -257,6 +264,16 @@ impl RemoteAssetSource {
         None
     }
 
+    #[cfg(feature = "usage-reporting")]
+    pub(crate) fn with_usage_reporting(
+        mut self,
+        reporting: crate::reporting::UsageReporter,
+        active: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        self.reporting = Some((reporting, active));
+        self
+    }
+
     fn download(&self, digest: &AssetDigest, path: &str, size: u64) -> Result<VerifiedBytes> {
         let url = crate::asset_settings::asset_url(
             self.storage_layout.as_deref(),
@@ -290,6 +307,12 @@ impl RemoteAssetSource {
             )
         })?;
         self.store(digest, verified.as_slice())?;
+        #[cfg(feature = "usage-reporting")]
+        if let Some((reporting, active)) = &self.reporting
+            && active.load(std::sync::atomic::Ordering::Relaxed)
+        {
+            reporting.download(path);
+        }
         Ok(verified)
     }
 
