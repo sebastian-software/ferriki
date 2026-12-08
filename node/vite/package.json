@@ -1,6 +1,6 @@
 {
   "name": "@ferriki/vite",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": false,
   "description": "Build-time preparation of Ferriki's inline highlighting macros for Vite",
   "keywords": [
@@ -41,7 +41,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@ferriki/core": "1.4.2",
+    "@ferriki/core": "1.4.3",
     "magic-string": "catalog:integrations"
   },
   "peerDependencies": {
