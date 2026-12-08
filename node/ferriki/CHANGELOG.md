@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.3](https://github.com/sebastian-software/ferriki/compare/v1.4.2...v1.4.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **grammars:** read Styled Components from Open VSX ([#425](https://github.com/sebastian-software/ferriki/issues/425)) ([17e8106](https://github.com/sebastian-software/ferriki/commit/17e8106eeb0b72e86ff61f341543188bc9dbfe90))
+
 ## [1.4.2](https://github.com/sebastian-software/ferriki/compare/v1.4.1...v1.4.2) (2026-12-07)
 
 
