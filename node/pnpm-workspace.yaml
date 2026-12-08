@@ -39,6 +39,7 @@ catalogs:
     rimraf: ^6.1.4
     tsx: ^4.23.15
     typescript: ^5.9.3
+    yauzl: 3.4.0
   docs:
     floating-vue: ^5.4.0
     vue: ^3.5.47

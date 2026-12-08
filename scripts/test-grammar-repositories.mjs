@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
 import process from "node:process";
+import { archiveSourceUrl, configuredArchive } from "./grammar-archive.mjs";
+import { verifyUpstreamBlobs } from "./write-grammar-notices.mjs";
 import {
   createGitHubReader,
+  digest,
   discoverRepository,
   grammarChanges,
   parseSubmodules,
@@ -220,6 +224,105 @@ assert.equal(
 );
 apiValues[`repos/example/editor/git/trees/${first}?recursive=1`].truncated = true;
 await assert.rejects(discoverRepository(editor, snapshots.editor, reader), /Truncated/);
+const vsix = await readFile(new URL("./fixtures/open-vsx.vsix", import.meta.url));
+const archived = {
+  id: "archive",
+  repository: "example/grammars",
+  ref: first,
+  adapter: "open-vsx",
+  paths: ["syntaxes/demo.json", "syntaxes/demo-injection.json"],
+  license: { id: "MIT", path: "LICENSE" },
+  archive: {
+    extension: "example/grammars",
+    version: "1.2.3",
+    sha256: digest(vsix),
+    license_path: "LICENSE.txt",
+  },
+};
+const licenseUrl = rawUrl(archived.repository, first, archived.license.path);
+const archiveUrl =
+  "https://openvsx.eclipsecontent.org/example/grammars/1.2.3/example.grammars-1.2.3.vsix";
+const requests = [];
+const fetchImpl = async (url, options) => {
+  requests.push(url);
+  if (url === licenseUrl) return new Response("Fixture license\n");
+  assert.equal(url, archiveUrl);
+  assert.equal(options.redirect, "error");
+  assert.equal(new Headers(options.headers).has("authorization"), false);
+  return new Response(vsix);
+};
+const archiveReader = createGitHubReader({ fetchImpl });
+const archiveConfig = { repositories: [archived] };
+const archivePins = {
+  archive: {
+    repository: archived.repository,
+    ref: first,
+    commit: first,
+    archive: archived.archive,
+  },
+};
+const archiveSnapshots = await resolveRepositorySnapshots(
+  archiveConfig,
+  archiveReader,
+  archivePins,
+);
+const archivePin = archiveSnapshots.archive;
+assert.deepEqual(archivePin, archivePins.archive);
+assert.throws(() => configuredArchive({ ...archived, ref: "HEAD" }), /immutable Git commit/);
+await assert.rejects(
+  resolveRepositorySnapshots(archiveConfig, archiveReader, {
+    archive: { ...archivePin, archive: { ...archivePin.archive, sha256: "b".repeat(64) } },
+  }),
+  /archive pin drift/,
+);
+const archiveCandidates = await discoverRepository(archived, archivePin, archiveReader);
+assert.deepEqual(
+  archiveCandidates.map((entry) => entry.scope),
+  ["source.demo", "demo.injection"],
+);
+assert.deepEqual(requests, [archiveUrl], "the two grammar members share one archive download");
+await assert.rejects(
+  archiveReader.readArchive(archivePin, "syntaxes/missing.json"),
+  /Missing VSIX member/,
+);
+await assert.rejects(
+  archiveReader.readArchive(
+    { ...archivePin, archive: { ...archivePin.archive, sha256: "b".repeat(64) } },
+    archived.paths[0],
+  ),
+  /VSIX archive digest mismatch/,
+);
+
+const licenseFile = `assets/grammars/licenses/${digest("Fixture license\n")}.txt`;
+const archiveSources = {
+  repositories: archiveSnapshots,
+  languages: await Promise.all(
+    archiveCandidates.map(async (entry, index) => ({
+      id: `archived-${index}`,
+      repository_id: archived.id,
+      upstream_path: entry.path,
+      upstream_sha256: digest(await archiveReader.readArchive(archivePin, entry.path)),
+      source: archiveSourceUrl(archivePin.archive, entry.path),
+      license: "MIT",
+      license_url: licenseUrl,
+      license_file: licenseFile,
+    })),
+  ),
+};
+requests.length = 0;
+await verifyUpstreamBlobs({ sources: archiveSources, fetchImpl });
+assert.deepEqual(
+  requests,
+  [archiveUrl, licenseUrl],
+  "verification downloads the archive independently",
+);
+const tampered = structuredClone(archiveSources);
+tampered.languages[0].upstream_sha256 = "b".repeat(64);
+await assert.rejects(
+  verifyUpstreamBlobs({ sources: tampered, fetchImpl }),
+  /Upstream source digest mismatch/,
+);
+
 console.log(
-  "Repository snapshots, manifest discovery, aggregate pins, and locked replay verified.",
+  "Repository snapshots, manifest discovery, aggregate pins, and locked archive replay verified.",
 );

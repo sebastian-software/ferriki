@@ -12,6 +12,7 @@ import {
   resolveRepositorySnapshots,
   selectCandidate,
 } from "./grammar-repositories.mjs";
+import { archiveMatches, archiveSourceUrl, configuredArchive } from "./grammar-archive.mjs";
 import { applyGrammarPatches, normalizeGrammar, parseGrammarSource } from "./grammar-source.mjs";
 import { localGrammarPath, readLocalGrammar } from "./local-grammar.mjs";
 import { parseRepoPins } from "./write-grammar-notices.mjs";
@@ -93,7 +94,12 @@ async function prepare() {
         ? Object.fromEntries(
             config.repositories.map((repo) => [
               repo.id,
-              { repository: repo.repository, ref: repo.ref, commit: repoPins[repo.id] },
+              {
+                repository: repo.repository,
+                ref: repo.ref,
+                commit: repoPins[repo.id],
+                archive: configuredArchive(repo),
+              },
             ]),
           )
         : undefined;
@@ -138,13 +144,17 @@ async function prepare() {
         lockedEntry.upstream_path !== candidate.path)
     )
       throw new Error(`Local grammar lock drift: ${selection.id}`);
+    const readSource = (file) =>
+      candidate.archive
+        ? reader.readArchive(candidate, file)
+        : reader.read(candidate.repository, candidate.commit, file);
     const bytes = local
       ? await readLocalGrammar(
           root,
           candidate.path,
           enforceLock ? lockedEntry.upstream_sha256 : undefined,
         )
-      : await reader.read(candidate.repository, candidate.commit, candidate.path);
+      : await readSource(candidate.path);
     let grammar = parseGrammarSource(bytes.toString("utf8"), candidate.path);
     const rawFile = path.join(outputRoot, "assets/grammar-raw", selection.id, digest(bytes));
     await mkdir(path.dirname(rawFile), { recursive: true });
@@ -266,7 +276,7 @@ async function prepare() {
       throw new Error(`No license declaration for ${selection.id}`);
     const licenseBytes = local
       ? await readFile(path.join(root, license.path))
-      : await reader.read(candidate.repository, candidate.commit, license.path);
+      : await readSource(candidate.archive?.license_path ?? license.path);
     const license_file = `assets/grammars/licenses/${digest(licenseBytes)}.txt`;
     if (
       enforceLock &&
@@ -283,7 +293,9 @@ async function prepare() {
       ...entry,
       source: local
         ? candidate.path
-        : rawUrl(candidate.repository, candidate.commit, candidate.path),
+        : candidate.archive
+          ? archiveSourceUrl(candidate.archive, candidate.path)
+          : rawUrl(candidate.repository, candidate.commit, candidate.path),
       ...(!local
         ? { upstream_repository: candidate.repository, upstream_commit: candidate.commit }
         : {}),
@@ -318,6 +330,7 @@ async function prepare() {
         !old ||
         old.repository !== snapshot.repository ||
         old.ref !== snapshot.ref ||
+        !archiveMatches(old.archive, snapshot.archive) ||
         JSON.stringify(Object.keys(old.modules || {}).sort()) !==
           JSON.stringify(Object.keys(snapshot.modules || {}).sort())
       );

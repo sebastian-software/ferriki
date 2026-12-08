@@ -5,6 +5,12 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import {
+  archiveMatches,
+  archiveSourceUrl,
+  configuredArchive,
+  createArchiveReader,
+} from "./grammar-archive.mjs";
 import { readLocalGrammar, validateLocalGrammarEntry } from "./local-grammar.mjs";
 
 const COMMIT = /^[a-f0-9]{40}$/;
@@ -82,10 +88,7 @@ export function parseRepoPins(rawJson, expectedRepoIds) {
     throw new Error("Invalid repository pins payload: expected a JSON object");
   }
   const keys = Object.keys(parsed);
-  if (
-    keys.length !== expectedRepoIds.size ||
-    keys.some((id) => !expectedRepoIds.has(id))
-  ) {
+  if (keys.length !== expectedRepoIds.size || keys.some((id) => !expectedRepoIds.has(id))) {
     throw new Error("Repository pins set drift against assets/grammars/repositories.json");
   }
   for (const [id, commit] of Object.entries(parsed)) {
@@ -254,12 +257,19 @@ export async function verifyUpstreamBlobs({
 }) {
   const baseById = new Map((baseSources?.languages ?? []).map((entry) => [entry.id, entry]));
   const licensesToVerify = new Map();
+  const readArchive = createArchiveReader({ fetchImpl });
 
   for (const entry of sources.languages) {
     if (entry.repository_id === "local") continue;
+    const pin = sources.repositories?.[entry.repository_id];
     const baseEntry = baseById.get(entry.id);
+    const archiveUnchanged = archiveMatches(
+      pin?.archive,
+      baseSources?.repositories?.[entry.repository_id]?.archive,
+    );
     const sourceUnchanged =
       baseEntry &&
+      archiveUnchanged &&
       baseEntry.repository_id === entry.repository_id &&
       (baseEntry.module ?? null) === (entry.module ?? null) &&
       baseEntry.upstream_repository === entry.upstream_repository &&
@@ -268,15 +278,23 @@ export async function verifyUpstreamBlobs({
       baseEntry.source === entry.source &&
       baseEntry.upstream_sha256 === entry.upstream_sha256;
     if (!sourceUnchanged) {
-      const response = await fetchPinnedGithub(entry.source, {
-        allowedHosts: ["raw.githubusercontent.com"],
-        fetchImpl,
-      });
-      if (!response.ok)
-        throw new Error(
-          `Failed to fetch pinned grammar source for ${entry.id} (${entry.source}): HTTP ${response.status}`,
-        );
-      const fetched = await readBoundedResponse(response, entry.id, { maxBytes });
+      let fetched;
+      if (pin?.archive) {
+        const bytes = await readArchive(pin, entry.upstream_path);
+        if (bytes.length > maxBytes)
+          throw new Error(`${entry.id}: upstream response exceeds ${maxBytes} bytes`);
+        fetched = { sha256: digest(bytes) };
+      } else {
+        const response = await fetchPinnedGithub(entry.source, {
+          allowedHosts: ["raw.githubusercontent.com"],
+          fetchImpl,
+        });
+        if (!response.ok)
+          throw new Error(
+            `Failed to fetch pinned grammar source for ${entry.id} (${entry.source}): HTTP ${response.status}`,
+          );
+        fetched = await readBoundedResponse(response, entry.id, { maxBytes });
+      }
       if (fetched.sha256 !== entry.upstream_sha256)
         throw new Error(
           `Upstream source digest mismatch for ${entry.id}: expected ${entry.upstream_sha256}, fetched ${fetched.sha256}`,
@@ -288,6 +306,11 @@ export async function verifyUpstreamBlobs({
       baseEntry.license === entry.license &&
       baseEntry.license_url === entry.license_url &&
       baseEntry.license_file === entry.license_file;
+    if (pin?.archive && (!sourceUnchanged || !licenseUnchanged)) {
+      const expected = digest(await readArchive(pin, pin.archive.license_path));
+      if (entry.license_file !== `assets/grammars/licenses/${expected}.txt`)
+        throw new Error(`VSIX license digest mismatch for ${entry.id}`);
+    }
     if (!licenseUnchanged) {
       const key = `${entry.license_url}\0${entry.license_file}`;
       if (!licensesToVerify.has(key)) {
@@ -390,9 +413,7 @@ async function main() {
   const root = new URL("../", import.meta.url);
   const repoRoot = path.resolve(fileURLToPath(root));
   const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-  const sources = JSON.parse(
-    await readFile(new URL("assets/grammars/sources.json", root), "utf8"),
-  );
+  const sources = JSON.parse(await readFile(new URL("assets/grammars/sources.json", root), "utf8"));
   const { languages } = sources;
 
   async function readConfinedRegularFile(relativePath) {
@@ -459,6 +480,9 @@ async function main() {
         !COMMIT.test(snapshot.commit ?? "")
       )
         throw new Error(`Grammar repository config drift: ${repo.id}`);
+      const archive = configuredArchive(repo);
+      if (!archiveMatches(archive, snapshot.archive) || (archive && snapshot.commit !== repo.ref))
+        throw new Error(`Grammar Open VSX archive pin drift: ${repo.id}`);
       if (expectedRepoPins && snapshot.commit !== expectedRepoPins[repo.id])
         throw new Error(
           `Grammar repository pin drift against resolve-base for ${repo.id}: expected ${expectedRepoPins[repo.id]}, got ${snapshot.commit}`,
@@ -541,14 +565,14 @@ async function main() {
       }
     }
     for (const entry of languages) {
-      if (
-        typeof entry.grammar_file !== "string" ||
-        !/^[a-z0-9][\w.-]*$/i.test(entry.grammar_file)
-      )
+      if (typeof entry.grammar_file !== "string" || !/^[a-z0-9][\w.-]*$/i.test(entry.grammar_file))
         throw new Error(`Invalid grammar file path for ${entry.id}: ${entry.grammar_file}`);
       const selection = selectionsById.get(entry.id);
       if (entry.repository_id === "local") {
-        if (selection?.repository_id !== "local" || selection.selector?.path !== entry.upstream_path)
+        if (
+          selection?.repository_id !== "local" ||
+          selection.selector?.path !== entry.upstream_path
+        )
           throw new Error(`Grammar catalog local selection drift: ${entry.id}`);
         validateLocalGrammarEntry(entry);
         await readConfinedRegularFile(entry.upstream_path);
@@ -566,7 +590,10 @@ async function main() {
           !pin ||
           pin.repository !== entry.upstream_repository ||
           pin.commit !== entry.upstream_commit ||
-          entry.source !== rawGitHubUrl(pin.repository, pin.commit, entry.upstream_path)
+          entry.source !==
+            (pin.archive
+              ? archiveSourceUrl(pin.archive, entry.upstream_path)
+              : rawGitHubUrl(pin.repository, pin.commit, entry.upstream_path))
         )
           throw new Error(`Grammar repository pin drift: ${entry.id}`);
         const expectedLicense =

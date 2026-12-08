@@ -111,7 +111,8 @@
     "vite": "catalog:bundling",
     "vite-tsconfig-paths": "catalog:bundling",
     "vitest": "catalog:testing",
-    "vue": "catalog:docs"
+    "vue": "catalog:docs",
+    "yauzl": "catalog:cli"
   },
   "resolutions": {
     "cross-spawn": "^7.1.1",

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
+import { archiveMatches, configuredArchive, createArchiveReader } from "./grammar-archive.mjs";
 import { parseGrammarSource } from "./grammar-source.mjs";
 
 const run = promisify(execFile);
@@ -41,6 +42,7 @@ export function createGitHubReader({ fetchImpl = fetch } = {}) {
   const apiCache = new Map();
   const fileCache = new Map();
   return {
+    readArchive: createArchiveReader({ fetchImpl }),
     api(endpoint, { publicApi = false } = {}) {
       const key = publicApi ? `public:${endpoint}` : endpoint;
       if (!apiCache.has(key))
@@ -138,7 +140,18 @@ export async function resolveRepositorySnapshots(
     if (!COMMIT.test(commit)) throw new Error(`Invalid commit for ${source.id}`);
     if (previous && (previous.repository !== source.repository || previous.ref !== source.ref))
       throw new Error(`Repository configuration drift: ${source.id}`);
-    const snapshot = { repository: source.repository, ref: source.ref, commit };
+    const archive = configuredArchive(source);
+    if (
+      (archive && commit !== source.ref) ||
+      (previous && !archiveMatches(archive, previous.archive))
+    )
+      throw new Error(`Open VSX archive pin drift: ${source.id}`);
+    const snapshot = {
+      repository: source.repository,
+      ref: source.ref,
+      commit,
+      ...(archive && { archive }),
+    };
     if (source.adapter === "linguist") {
       if (
         previous &&
@@ -211,7 +224,34 @@ export function grammarChanges(previous, languages) {
   return changes;
 }
 
+async function discoverFiles(pin, files, read, license) {
+  const candidates = await mapLimit(files, async (file) => {
+    const bytes = await read(file);
+    const grammar = parseGrammarSource(bytes.toString("utf8"), file);
+    if (grammar?.type === "tree-sitter") return null;
+    if (!grammar?.scopeName || (!Array.isArray(grammar.patterns) && !grammar.repository))
+      throw new Error(`Not a TextMate grammar: ${pin.repository}/${file}`);
+    return {
+      ...pin,
+      path: file,
+      scope: grammar.scopeName,
+      upstream_language: grammar.name || null,
+      inject_to: grammar.injectTo || [],
+      embedded_scopes: [],
+      license,
+    };
+  });
+  return candidates.filter(Boolean);
+}
+
 export async function discoverRepository(source, snapshot, reader) {
+  if (snapshot.archive)
+    return discoverFiles(
+      snapshot,
+      source.paths,
+      (file) => reader.readArchive(snapshot, file),
+      source.license,
+    );
   const candidates = [];
   const inventories =
     source.adapter === "linguist"
@@ -252,24 +292,12 @@ export async function discoverRepository(source, snapshot, reader) {
           !/(^|\/)(test|tests|fixtures|node_modules)\//.test(item.path),
       );
       candidates.push(
-        ...(
-          await mapLimit(grammarFiles, async (item) => {
-            const bytes = await reader.read(pin.repository, pin.commit, item.path);
-            const grammar = parseGrammarSource(bytes.toString("utf8"), item.path);
-            if (grammar?.type === "tree-sitter") return null;
-            if (!grammar?.scopeName || (!Array.isArray(grammar.patterns) && !grammar.repository))
-              throw new Error(`Not a TextMate grammar: ${pin.repository}/${item.path}`);
-            return {
-              ...pin,
-              path: item.path,
-              scope: grammar.scopeName,
-              upstream_language: grammar.name || null,
-              inject_to: grammar.injectTo || [],
-              embedded_scopes: [],
-              license: source.module_licenses?.[pin.module] || source.license,
-            };
-          })
-        ).filter(Boolean),
+        ...(await discoverFiles(
+          pin,
+          grammarFiles.map((item) => item.path),
+          (file) => reader.read(pin.repository, pin.commit, file),
+          source.module_licenses?.[pin.module] || source.license,
+        )),
       );
     }
   }

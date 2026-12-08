@@ -136,8 +136,14 @@
     },
     "styled-components": {
       "repository": "styled-components/vscode-styled-components",
-      "ref": "fe0107ead786d36411bc7609eb3cc73a76e43e60",
-      "commit": "fe0107ead786d36411bc7609eb3cc73a76e43e60"
+      "ref": "877d6eee90995ad11f90769138e45f9ed0b939d3",
+      "commit": "877d6eee90995ad11f90769138e45f9ed0b939d3",
+      "archive": {
+        "extension": "styled-components/vscode-styled-components",
+        "version": "1.8.0",
+        "sha256": "890a21521c6fbd7df05d560886e7689be225ee530ee2f1396f921157ddd000b7",
+        "license_path": "LICENSE.txt"
+      }
     }
   },
   "languages": [
@@ -589,15 +595,15 @@
       "inject_to": [],
       "role": "dependency",
       "repository_id": "styled-components",
-      "source": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/fe0107ead786d36411bc7609eb3cc73a76e43e60/syntaxes/css.styled.json",
+      "source": "https://openvsx.eclipsecontent.org/styled-components/vscode-styled-components/1.8.0/styled-components.vscode-styled-components-1.8.0.vsix#extension/syntaxes/css.styled.json",
       "upstream_repository": "styled-components/vscode-styled-components",
-      "upstream_commit": "fe0107ead786d36411bc7609eb3cc73a76e43e60",
+      "upstream_commit": "877d6eee90995ad11f90769138e45f9ed0b939d3",
       "upstream_path": "syntaxes/css.styled.json",
       "license": "MIT",
-      "license_url": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/fe0107ead786d36411bc7609eb3cc73a76e43e60/LICENSE",
+      "license_url": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/877d6eee90995ad11f90769138e45f9ed0b939d3/LICENSE",
       "license_file": "assets/grammars/licenses/fd6efc504beca2a1b4dffed93c6fa718564016a09e76a7b94b1995129dc25680.txt",
-      "upstream_sha256": "4b8bab3a44957f211d633789d13426b64c360853da19a95e6cd609d9066bfb5d",
-      "sha256": "a25a1d8ffbb320dd63bc12cfa029c2aac60fc20cdc9b8ff11002e0f4e5b034f7"
+      "upstream_sha256": "93961aa4ecbbe2a83b53ffdc3e11ae3ed6d9aca375a60a8ef2e31f36cb0c2344",
+      "sha256": "d851e88d5bb8d9f22cfd423f81d9fdc098504c35648dd302d790a39b4e063bb2"
     },
     {
       "id": "dart",
@@ -743,15 +749,15 @@
       "role": "standard",
       "repository_id": "styled-components",
       "patch_file": "assets/grammars/patches/es-tag-css.json",
-      "source": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/fe0107ead786d36411bc7609eb3cc73a76e43e60/syntaxes/styled-components.json",
+      "source": "https://openvsx.eclipsecontent.org/styled-components/vscode-styled-components/1.8.0/styled-components.vscode-styled-components-1.8.0.vsix#extension/syntaxes/styled-components.json",
       "upstream_repository": "styled-components/vscode-styled-components",
-      "upstream_commit": "fe0107ead786d36411bc7609eb3cc73a76e43e60",
+      "upstream_commit": "877d6eee90995ad11f90769138e45f9ed0b939d3",
       "upstream_path": "syntaxes/styled-components.json",
       "license": "MIT",
-      "license_url": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/fe0107ead786d36411bc7609eb3cc73a76e43e60/LICENSE",
+      "license_url": "https://raw.githubusercontent.com/styled-components/vscode-styled-components/877d6eee90995ad11f90769138e45f9ed0b939d3/LICENSE",
       "license_file": "assets/grammars/licenses/fd6efc504beca2a1b4dffed93c6fa718564016a09e76a7b94b1995129dc25680.txt",
-      "upstream_sha256": "d9e0f69fd026963c690c3d20f3bbeefccf46c42478bd0f01490850679b39d303",
-      "sha256": "c6c33aecac0ed21255f2ac2a7f3ba0d81c989d0d19a1982f3d93c9008b0ccdb0"
+      "upstream_sha256": "b764d381639be373b5186d4088831d41f461c47c0752c5c3d2b8295a4c5e0231",
+      "sha256": "5aff63e78c7c2d39e6db3ec5e58d38a82f6bf09a547b7eaffe1a110647b78a6f"
     },
     {
       "id": "es-tag-html",

@@ -11,6 +11,7 @@ import {
   writeVerified,
   writeMetadata,
 } from "./asset-store.mjs";
+import { createArchiveReader } from "./grammar-archive.mjs";
 import { applyGrammarPatches, normalizeGrammar, parseGrammarSource } from "./grammar-source.mjs";
 import { readLocalGrammar, validateLocalGrammarEntry } from "./local-grammar.mjs";
 
@@ -38,8 +39,9 @@ const sources = JSON.parse(await readFile(path.join(root, "assets/grammars/sourc
 const bootstrap = flags.has("--bootstrap") || process.env.FERRIKI_ASSETS_BOOTSTRAP === "1";
 const cdn = (process.env.FERRIKI_ASSETS_BASE_URL || DEFAULT_CDN).replace(/\/$/, "");
 await writeMetadata(outputRoot, lock);
+const readArchive = createArchiveReader();
 
-async function obtain(file, kind, id, hash, source, size) {
+async function obtain(file, kind, id, hash, readSource, size) {
   if (await verifiedRead(file, hash, size)) return;
   const bytes =
     (bootstrap
@@ -47,7 +49,7 @@ async function obtain(file, kind, id, hash, source, size) {
       : await fetchBytes(`${cdn}/${objectPath(kind, id, hash)}`, {
           missing: true,
           limit: size ?? 8 * 1024 * 1024,
-        })) ?? (source ? await fetchBytes(source, { limit: size ?? 8 * 1024 * 1024 }) : null);
+        })) ?? (await readSource());
   if (!bytes) throw new Error(`Missing immutable asset: ${id}/${hash}`);
   await writeVerified(file, bytes, hash, size);
 }
@@ -71,7 +73,10 @@ if (flags.has("--sources")) {
       if (!(await verifiedRead(raw, entry.upstream_sha256)))
         await writeVerified(raw, bytes, entry.upstream_sha256);
     } else {
-      await obtain(raw, "language", entry.id, entry.upstream_sha256, entry.source);
+      const pin = sources.repositories?.[entry.repository_id];
+      await obtain(raw, "language", entry.id, entry.upstream_sha256, () =>
+        pin?.archive ? readArchive(pin, entry.upstream_path) : fetchBytes(entry.source),
+      );
     }
     const normalized = path.join(upstream, "grammars", entry.grammar_file);
     if (!(await verifiedRead(normalized, entry.sha256))) {
@@ -97,12 +102,8 @@ if (flags.has("--sources")) {
     }
   });
   await parallel(lock.theme_sources, (entry) =>
-    obtain(
-      path.join(upstream, "themes", entry.theme_file),
-      "theme",
-      entry.id,
-      entry.sha256,
-      entry.source,
+    obtain(path.join(upstream, "themes", entry.theme_file), "theme", entry.id, entry.sha256, () =>
+      entry.source ? fetchBytes(entry.source) : null,
     ),
   );
   await mkdir(upstream, { recursive: true });
