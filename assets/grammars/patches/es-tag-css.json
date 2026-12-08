@@ -1,6 +1,6 @@
 [
   {
-    "path": "/patterns/9",
+    "path": "/patterns/14",
     "before": {
       "contentName": "source.css.scss",
       "begin": "(?<=<style\\s(?:jsx|jsx\\s+global|global\\s+jsx)+\\>\\{)`",
@@ -17,7 +17,7 @@
       },
       "patterns": [
         {
-          "include": "source.css.styled"
+          "include": "#css-body"
         }
       ]
     },

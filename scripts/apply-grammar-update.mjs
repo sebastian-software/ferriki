@@ -3,6 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { archiveSourceUrl } from "./grammar-archive.mjs";
 import { digest, rawUrl } from "./grammar-repositories.mjs";
 import { normalizeGrammar } from "./grammar-source.mjs";
 import { readLocalGrammar, validateLocalGrammarEntry } from "./local-grammar.mjs";
@@ -85,7 +86,10 @@ for (const entry of sources.languages) {
       !pin ||
       pin.repository !== entry.upstream_repository ||
       pin.commit !== entry.upstream_commit ||
-      entry.source !== rawUrl(pin.repository, pin.commit, entry.upstream_path)
+      entry.source !==
+        (pin.archive
+          ? archiveSourceUrl(pin.archive, entry.upstream_path)
+          : rawUrl(pin.repository, pin.commit, entry.upstream_path))
     )
       throw new Error(`Candidate repository pin drift: ${entry.id}`);
   }

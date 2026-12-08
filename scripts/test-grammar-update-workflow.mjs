@@ -751,6 +751,7 @@ process.exit(result.status ?? 1);
   const noticesScript = path.join(licenseFixture, "scripts/write-grammar-notices.mjs");
   for (const [src, dst] of [
     ["./write-grammar-notices.mjs", "scripts/write-grammar-notices.mjs"],
+    ["./grammar-archive.mjs", "scripts/grammar-archive.mjs"],
     ["./local-grammar.mjs", "scripts/local-grammar.mjs"],
     ["./asset-store.mjs", "scripts/asset-store.mjs"],
     ["../node/ferriki/scripts/asset-path.mjs", "node/ferriki/scripts/asset-path.mjs"],
@@ -1369,6 +1370,7 @@ process.exit(result.status ?? 1);
     await mkdir(path.join(linguistFixture, dir), { recursive: true });
   for (const [src, dst] of [
     ["./write-grammar-notices.mjs", "scripts/write-grammar-notices.mjs"],
+    ["./grammar-archive.mjs", "scripts/grammar-archive.mjs"],
     ["./local-grammar.mjs", "scripts/local-grammar.mjs"],
     ["./asset-store.mjs", "scripts/asset-store.mjs"],
     ["../node/ferriki/scripts/asset-path.mjs", "node/ferriki/scripts/asset-path.mjs"],

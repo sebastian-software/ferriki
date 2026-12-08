@@ -309,8 +309,14 @@
     {
       "id": "styled-components",
       "repository": "styled-components/vscode-styled-components",
-      "ref": "fe0107ead786d36411bc7609eb3cc73a76e43e60",
-      "adapter": "files",
+      "ref": "877d6eee90995ad11f90769138e45f9ed0b939d3",
+      "adapter": "open-vsx",
+      "archive": {
+        "extension": "styled-components/vscode-styled-components",
+        "version": "1.8.0",
+        "sha256": "890a21521c6fbd7df05d560886e7689be225ee530ee2f1396f921157ddd000b7",
+        "license_path": "LICENSE.txt"
+      },
       "role": "exception",
       "reason": "CSS-in-JS declarations, Styled Components, Emotion, and Styled JSX embeddings",
       "paths": [

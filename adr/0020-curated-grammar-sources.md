@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-30
+Last updated: 2026-12-08
 
 ## Context
 
@@ -28,10 +28,11 @@ language coverage.
   GitHub Linguist. Specialist grammars follow Linguist's aggregate pin rather
   than independent repository heads. Six justified exceptions provide Angular,
   Vue, Svelte, Astro, HTML/SVG tagged-template injections, and CSS-in-JS.
-- Hold Styled Components at the accepted Git commit while upstream builds both
-  JSON grammars from source instead of committing them. The workflow still
-  discovers, hashes, and checks the licenses for both files at that pin.
-  Issue #418 tracks a maintained distribution for the generated grammars.
+- Read the two generated Styled Components grammars from the Open VSX
+  distribution. Pin the extension version, archive SHA-256, and corresponding
+  Git commit. Prepare and verification extract the same data members from the
+  archive without invoking the extension or its build. The license text in the
+  VSIX must match the pinned Git license (#418).
 - Select common programming, web, document, configuration, and infrastructure
   languages by practical coverage. Primary languages are configured explicitly;
   supported required dependencies are discovered transitively. This is a
@@ -213,3 +214,6 @@ package and crate version updates.
   removed the two generated JSON grammar files (#417, #418).
 - 2026-11-30: Read Shopify Liquid's pinned inventory through GitHub's public
   API because Shopify restricts authenticated requests by IP (#417).
+- 2026-12-08: Use the hash-pinned Open VSX distribution for both Styled
+  Components grammars and carry forward Ferriki's multiline Styled JSX patch
+  (#418).

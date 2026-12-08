@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { archiveSourceUrl, createArchiveReader } from "./grammar-archive.mjs";
 import { applyGrammarPatches, normalizeGrammar, parseGrammarSource } from "./grammar-source.mjs";
 import { rawUrl } from "./grammar-repositories.mjs";
 import { readLocalGrammar, validateLocalGrammarEntry } from "./local-grammar.mjs";
@@ -14,6 +15,7 @@ const check = process.argv.includes("--check") || writeNotices;
 if (process.argv.slice(2).some((arg) => !["--check", "--check-sources"].includes(arg)))
   throw new Error("Usage: node scripts/sync-grammars.mjs [--check|--check-sources]");
 const { languages } = sources;
+const readArchive = createArchiveReader();
 const ids = new Set();
 const keys = new Set();
 const licenses = new Set([
@@ -45,6 +47,7 @@ for (const entry of languages) {
     )
       throw new Error(`Local grammar license drift: ${entry.id}`);
   } else if (
+    !sources.repositories?.[entry.repository_id]?.archive &&
     !/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[a-f0-9]{40}\/.+/.test(entry.source)
   )
     throw new Error(`Unpinned grammar source: ${entry.id}`);
@@ -62,7 +65,10 @@ for (const entry of languages) {
       !pin ||
       pin.repository !== entry.upstream_repository ||
       pin.commit !== entry.upstream_commit ||
-      entry.source !== rawUrl(pin.repository, pin.commit, entry.upstream_path)
+      entry.source !==
+        (pin.archive
+          ? archiveSourceUrl(pin.archive, entry.upstream_path)
+          : rawUrl(pin.repository, pin.commit, entry.upstream_path))
     )
       throw new Error(`Repository snapshot drift: ${entry.id}`);
   }
@@ -92,6 +98,8 @@ await Promise.all(
             entry.upstream_path,
             entry.upstream_sha256,
           );
+        } else if (sources.repositories?.[entry.repository_id]?.archive) {
+          bytes = await readArchive(sources.repositories[entry.repository_id], entry.upstream_path);
         } else {
           const response = await fetch(entry.source, { signal: AbortSignal.timeout(60000) });
           if (!response.ok) throw new Error(`${entry.id}: HTTP ${response.status}`);

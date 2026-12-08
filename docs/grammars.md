@@ -213,9 +213,12 @@ create missing hash objects, and verify every new object by reading it back.
 Public CDN verification must pass before the update PR is refreshed. A hash
 conflict stops publication without overwriting the object.
 
-The Styled Components source uses the last accepted commit because upstream
-now generates the two JSON grammars during its build. Both files and their
-license remain part of every verified snapshot. [Issue #418](https://github.com/sebastian-software/ferriki/issues/418)
+The Styled Components source reads both generated JSON grammars from a
+versioned Open VSX archive. Its configuration pins the archive SHA-256 and the
+corresponding Git commit. The updater extracts only data files and verifies
+their digests and MIT license during replay. Review these pins and the
+multiline Styled JSX patch together when updating the extension.
+[Issue #418](https://github.com/sebastian-software/ferriki/issues/418)
 tracks adopting an upstream distribution for the generated files.
 
 Preparation and independent verification use GitHub's anonymous public API for
