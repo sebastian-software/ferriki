@@ -46,13 +46,65 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ github.repository }}
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   NPM_DIST_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.dist-tag || 'latest' }}
 
 jobs:
+  release-please:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          config-file: .release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Start publication on the release tag
+        if: steps.release.outputs.tag_name != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_TAG"
+
+  verify-release:
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !inputs.assets-only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ github.ref_name }}
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the tag is a published release from main
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_PREFIX: v
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' | grep -Fx false
+          printf 'version=%s\n' "${GITHUB_REF_NAME#"$TAG_PREFIX"}" >> "$GITHUB_OUTPUT"
+
   publish-locked-assets:
     name: Publish locked assets only
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.assets-only }}
@@ -110,39 +162,9 @@ jobs:
           BUNNY_STORAGE_ACCESS_KEY: ${{ secrets.BUNNY_STORAGE_ACCESS_KEY }}
         run: node scripts/publish-assets.mjs --cleanup-bootstrap
 
-  release-please:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.assets-only) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    outputs:
-      releases_created: ${{ steps.release.outputs.releases_created }}
-      release_sha: ${{ steps.release.outputs.sha }}
-      release_tag: ${{ steps.release.outputs.tag_name }}
-      release_version: ${{ steps.release.outputs.version }}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Run release-please
-        id: release
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.force-publish) }}
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
-        with:
-          config-file: .release-please-config.json
-          manifest-file: .release-please-manifest.json
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
-
   verify-release-source:
     name: Verify exact release source
-    needs: release-please
-    if: ${{ needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish) }}
+    needs: verify-release
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -174,9 +196,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FORCE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.force-publish }}
           INPUT_RELEASE_TAG: ${{ inputs.release-tag }}
-          RELEASE_PLEASE_SHA: ${{ needs.release-please.outputs.release_sha }}
-          RELEASE_PLEASE_TAG: ${{ needs.release-please.outputs.release_tag }}
-          RELEASE_PLEASE_VERSION: ${{ needs.release-please.outputs.release_version }}
+          RELEASE_PLEASE_SHA: ${{ github.sha }}
+          RELEASE_PLEASE_TAG: ${{ github.ref_name }}
+          RELEASE_PLEASE_VERSION: ${{ needs.verify-release.outputs.version }}
 
       - name: Check out exact release commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -211,11 +233,11 @@ jobs:
   publish-crates:
     name: Publish to crates.io
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
-    if: ${{ needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish) }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
+    environment: npm-release
     permissions:
       contents: read
       # crates.io Trusted Publishing exchanges this OIDC token for a
@@ -269,10 +291,9 @@ jobs:
 
   build-native:
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
       - native-matrix
-    if: ${{ needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish) }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -320,12 +341,12 @@ jobs:
 
   publish-npm:
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
       - build-native
-    if: ${{ needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish) }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    environment: npm-release
     permissions:
       contents: read
       id-token: write
@@ -388,10 +409,10 @@ jobs:
 
   verify-npm-publish:
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
       - publish-npm
-    if: ${{ always() && needs.verify-release-source.result == 'success' && (needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish)) }}
+    if: ${{ always() && needs.verify-release-source.result == 'success' }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
     permissions:
@@ -419,10 +440,10 @@ jobs:
 
   verify-crates-publish:
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
       - publish-crates
-    if: ${{ always() && needs.verify-release-source.result == 'success' && (needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force-publish)) }}
+    if: ${{ always() && needs.verify-release-source.result == 'success' }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
@@ -447,14 +468,14 @@ jobs:
 
   release-summary:
     needs:
-      - release-please
+      - verify-release
       - verify-release-source
       - build-native
       - publish-npm
       - verify-npm-publish
       - publish-crates
       - verify-crates-publish
-    if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.assets-only) }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !inputs.assets-only }}
     timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
@@ -483,9 +504,9 @@ jobs:
 
       - name: Summarize release outcome
         env:
-          RELEASES_CREATED: ${{ needs.release-please.outputs.releases_created }}
+          RELEASES_CREATED: 'true'
           FORCE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.force-publish || false }}
-          RELEASE_RESULT: ${{ needs.release-please.result }}
+          RELEASE_RESULT: ${{ needs.verify-release.result }}
           SOURCE_RESULT: ${{ needs.verify-release-source.result }}
           BUILD_RESULT: ${{ needs.build-native.result }}
           PUBLISH_RESULT: ${{ needs.publish-npm.result }}
