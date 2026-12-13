@@ -35,13 +35,18 @@ const releaseWorkflow = load(
 assert.equal(releaseWorkflow.on.workflow_dispatch.inputs["assets-only"].default, false);
 assert.equal(
   releaseWorkflow.jobs["release-please"].if,
-  `\${{ !(github.event_name == 'workflow_dispatch' && inputs.assets-only) }}`,
-  "asset-only dispatch must skip release management and all dependent registry jobs",
+  `\${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}`,
+  "asset-only dispatch must skip release management",
+);
+assert.equal(
+  releaseWorkflow.jobs["verify-release"].if,
+  `\${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !inputs.assets-only }}`,
+  "asset-only dispatch must skip tag validation and dependent registry jobs",
 );
 const assetOnly = releaseWorkflow.jobs["publish-locked-assets"];
 assert.equal(
   releaseWorkflow.jobs["release-summary"].if,
-  `\${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.assets-only) }}`,
+  `\${{ always() && github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !inputs.assets-only }}`,
   "asset-only dispatch must not report a skipped package release as a failure",
 );
 assert.equal(assetOnly.if, `\${{ github.event_name == 'workflow_dispatch' && inputs.assets-only }}`);

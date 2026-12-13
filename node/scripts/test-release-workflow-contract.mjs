@@ -1449,7 +1449,7 @@ assert.doesNotThrow(() =>
 assert.throws(
   () =>
     assertReleaseWorkflow({
-      workflow: workflow.replace(/ {6}- verify-release-source\n(?= {4}if:)/, ""),
+      workflow: workflow.replace(/ {6}- verify-release-source\n(?= {4}timeout-minutes:)/, ""),
       checklist,
       releaseConfig,
       nodePackage,
@@ -1515,7 +1515,7 @@ assert.throws(
       releaseConfig,
       nodePackage,
     }),
-  /one non-canceling concurrency group/,
+  /one release queue/,
 );
 
 const nativeAction = "        uses: ./node/node_modules/ferramenta-native/actions/release-native\n";
@@ -1694,7 +1694,7 @@ assert.throws(
     }),
   /CRATES_RESULT/,
 );
-const cratesGateGuard = "needs.verify-release-source.result == 'success' && ";
+const cratesGateGuard = " && needs.verify-release-source.result == 'success'";
 const cratesJobIndex = workflow.indexOf("\n  verify-crates-publish:\n");
 assert(cratesJobIndex >= 0);
 assert(workflow.slice(cratesJobIndex).includes(cratesGateGuard));

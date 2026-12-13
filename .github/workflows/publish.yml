@@ -1,5 +1,7 @@
 name: Publish
 
+# Release Please creates the release on main. Registry jobs run on its verified tag.
+
 on:
   push:
     branches:
@@ -27,7 +29,7 @@ on:
         type: boolean
         default: false
       force-publish:
-        description: Publish the current manifest version even without a new release
+        description: Recover a partial release or update its npm dist-tag
         type: boolean
         default: false
       dist-tag:
@@ -38,7 +40,7 @@ on:
           - next
         default: latest
       release-tag:
-        description: Exact v<version> tag required for force-publish; dispatch on this tag ref
+        description: Exact v<version> tag for package publication; dispatch on this tag ref
         type: string
         default: ""
 
@@ -46,8 +48,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ github.ref }}
-  cancel-in-progress: false
+  group: publish-${{ github.repository }}
+  queue: max
 
 env:
   NPM_DIST_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.dist-tag || 'latest' }}
@@ -77,22 +79,27 @@ jobs:
           manifest-file: .release-please-manifest.json
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Start publication on the release tag
-        if: steps.release.outputs.tag_name != ''
+        if: steps.release.outputs.releases_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_TAG"
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$RELEASE_TAG" -f release-tag="$RELEASE_TAG"
 
   verify-release:
+    name: Verify the release tag
     if: ${{ github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/v') && !inputs.assets-only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      tag: ${{ github.ref_name }}
       version: ${{ steps.source.outputs.version }}
     steps:
+      - name: Require the exact release tag
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: '[[ "$GITHUB_REF" == "refs/tags/$RELEASE_TAG" ]]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Verify the tag is a published release from main
@@ -214,13 +221,8 @@ jobs:
           RELEASE_SHA: ${{ steps.source.outputs.release_sha }}
           RELEASE_VERSION: ${{ steps.source.outputs.release_version }}
 
-      - name: Install pnpm for asset validation
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-        with:
-          package_json_file: node/package.json
       - name: Materialize and verify the immutable release assets
         run: |
-          pnpm -C node install --frozen-lockfile --ignore-scripts
           node scripts/materialize-assets.mjs --sources --payloads
           node scripts/write-grammar-notices.mjs
           node scripts/publish-assets.mjs
@@ -504,7 +506,7 @@ jobs:
 
       - name: Summarize release outcome
         env:
-          RELEASES_CREATED: 'true'
+          RELEASES_CREATED: ${{ needs.verify-release.result == 'success' }}
           FORCE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.force-publish || false }}
           RELEASE_RESULT: ${{ needs.verify-release.result }}
           SOURCE_RESULT: ${{ needs.verify-release-source.result }}

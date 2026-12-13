@@ -1,9 +1,8 @@
 # Ferriki release checklist
 
 This checklist applies to product releases; the pre-1.0 and final 1.0 steps
-below remain as a record of that release transition. A green Release workflow
-is not by itself evidence that npm was published: the release summary must say
-whether it created a release, skipped publication, or published successfully.
+below remain as a record of that release transition. Check the tag run
+for its publication and registry verification results.
 
 ## Release authority
 
@@ -17,9 +16,11 @@ integration shares the product version and depends on the matching
 `@ferriki/core` version. Typed TOML `extra-files` also update only the local
 crate versions in the separate `fuzz/Cargo.lock`; registry dependencies and
 the private fuzz package version stay pinned. Merging the release pull request
-tags `v<version>` and `publish.yml` publishes the npm packages and the crates
-`ferriki-textmate`, `ferriki-asset-gen` and `ferriki` from that release. Product releases use
-Trusted Publishing in both registries. Before either publisher starts, the
+tags `v<version>`, creates the GitHub release, and automatically dispatches
+`publish.yml` on that tag. It publishes the npm packages and the crates
+`ferriki-textmate`, `ferriki-asset-gen` and `ferriki`. Both registries use
+Trusted Publishing in the `npm-release` environment, which allows `v*` tags
+and starts publication without an environment reviewer. Before either publisher starts, the
 workflow resolves the tag to one commit, checks that the manifest and package
 versions agree, and requires a successful `CI` push run on `main` for that
 exact SHA. Its core compatibility, Rust, Node, and native smoke jobs must be
@@ -56,7 +57,7 @@ automatic.
 
 3. For each of the three crates, open _Settings → Trusted Publishing_ on
    crates.io and add a GitHub publisher: owner `sebastian-software`,
-   repository `ferriki`, workflow `publish.yml`, no environment.
+   repository `ferriki`, workflow `publish.yml`, environment `npm-release`.
 4. Re-run the failed `Publish to crates.io` job. It skips versions that are
    already in the index, so it turns green without publishing twice.
 
@@ -93,8 +94,8 @@ part of release verification.
    or `next`, and do not edit the checkout's package manifest.
 
 2. In npm package settings, configure a Trusted Publisher for owner
-   `sebastian-software`, repository `ferriki`, workflow `publish.yml`, and no
-   GitHub environment. Enable direct publishing with `npm publish` in its
+   `sebastian-software`, repository `ferriki`, workflow `publish.yml`, and
+   GitHub environment `npm-release`. Enable direct publishing with `npm publish` in its
    allowed actions; the workflow publishes directly rather than staging a
    release. Revoke the temporary token and remove the temporary npm config
    after the seed publish.
@@ -102,7 +103,7 @@ part of release verification.
    `publish.yml` with OIDC and npm provenance. The release verifier checks that
    version, not the bootstrap prerelease.
 
-## Before dispatch
+## Release checks
 
 - [ ] The release PR is merged to `main` and the normal CI matrix is green for
       the merge commit that will become the release tag. PR checks on a
@@ -143,7 +144,7 @@ part of release verification.
 
 ## Release-candidate run
 
-- [ ] Run the normal publish workflow first. For an intentional retry or
+- [ ] Follow the automatically dispatched tag run. For an intentional retry or
       backfill of a release created with this gate, dispatch the workflow on
       its exact tag and pass the same tag as `release-tag`, for example
       `gh workflow run publish.yml --ref v<version> -f force-publish=true -f release-tag=v<version> -f dist-tag=latest`.
@@ -163,8 +164,8 @@ part of release verification.
       See [CDN maintenance](grammars.md#seed-or-repair-the-cdn).
 - [ ] Confirm every documented target build completes and every platform
       package has the same version as the main package.
-- [ ] Confirm the workflow summary distinguishes “no release” from
-      “published” and records failed or skipped npm, crates.io, and target jobs.
+- [ ] Confirm the tag run summary reports the outcome and records failed or
+      skipped npm, crates.io, and target jobs.
 - [ ] Compare the "Native addon sizes" table in the release summary with the
       previous release's table, or with the previous sidecars' unpacked size
       on npm where that release has none. Explain in the release discussion

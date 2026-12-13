@@ -67,7 +67,7 @@ export function formatReleaseSummary(env, addonSizes = []) {
     `## Ferriki release outcome: ${state}`,
     "",
     `- npm dist-tag: \`${env.NPM_DIST_TAG ?? "latest"}\``,
-    `- release-please: \`${releaseResult}\` (releases created: \`${releasesCreated}\`)`,
+    `- release tag validation: \`${releaseResult}\``,
     `- exact release source and CI gate: \`${sourceResult}\``,
     `- native build matrix: \`${buildResult}\``,
     `- npm publication: \`${publishResult}\``,
