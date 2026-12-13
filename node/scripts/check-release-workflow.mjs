@@ -1761,11 +1761,12 @@ export function assertReleaseWorkflow({ workflow, checklist, releaseConfig, node
   );
   assert.match(
     workflow,
-    /concurrency:\n {2}group: publish-\$\{\{ github\.repository \}\}\n {2}cancel-in-progress: false/,
-    "main publication and tag recovery must share one non-canceling concurrency group",
+    /concurrency:\n {2}group: publish-\$\{\{ github\.repository \}\}\n {2}queue: max/,
+    "main publication and tag recovery must share one release queue",
   );
   for (const job of [
     "release-please:",
+    "verify-release:",
     "verify-release-source:",
     "publish-crates:",
     "build-native:",
@@ -1809,8 +1810,23 @@ export function assertReleaseWorkflow({ workflow, checklist, releaseConfig, node
     "locked asset rebuilding must precede publication",
   );
 
+  const releaseJob = workflowJob(workflow, "release-please");
+  const tagJob = workflowJob(workflow, "verify-release");
+  assert.match(releaseJob, /^\s+actions: write\s*$/m, "Release Please dispatch requires Actions write");
+  assert.match(
+    releaseJob,
+    /if: steps\.release\.outputs\.releases_created == 'true'[\s\S]*--ref "\$RELEASE_TAG" -f release-tag="\$RELEASE_TAG"/,
+    "Release Please must dispatch new releases on their exact tag",
+  );
+  assert.match(
+    tagJob,
+    /"\$GITHUB_REF" == "refs\/tags\/\$RELEASE_TAG"/,
+    "publication must require the exact tag ref",
+  );
+  assert.match(tagJob, /git merge-base --is-ancestor HEAD origin\/main/);
   const cratesJob = workflowJob(workflow, "publish-crates");
   const gateJob = workflowJob(workflow, "verify-release-source");
+  assert.match(gateJob, /^\s+needs: verify-release\s*$/m, "the release source gate must wait for tag validation");
   assert.match(
     gateJob,
     /node \.\/node\/scripts\/release-source-gate\.mjs resolve/,
@@ -1855,6 +1871,7 @@ export function assertReleaseWorkflow({ workflow, checklist, releaseConfig, node
     /sebastian-software\/project-infra\/\.github\/actions\/publish-crates@[0-9a-f]{40}/,
     "publish-crates must use the shared, pinned project-infra action",
   );
+  assert.match(cratesJob, /^\s+environment: npm-release\s*$/m);
   assert.match(
     cratesJob,
     /^\s+id-token: write\s*$/m,
@@ -1877,6 +1894,7 @@ export function assertReleaseWorkflow({ workflow, checklist, releaseConfig, node
   );
 
   const publishWorkflow = workflowJob(workflow, "publish-npm");
+  assert.match(publishWorkflow, /^\s+environment: npm-release\s*$/m);
   assert.match(
     publishWorkflow,
     /uses: \.\/node\/node_modules\/ferramenta-native\/actions\/release-native/,

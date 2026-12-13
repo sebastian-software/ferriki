@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-27
+Last updated: 2026-12-13
 
 ## Context
 
@@ -82,8 +82,9 @@ one product, one version, one release signal.
 - All crates and npm product packages share one version. The crates therefore
   start at the next Ferriki release rather than at `0.1.0`, as originally
   planned.
-- Merging the release pull request tags `v<version>`; `publish.yml` then
-  publishes the platform packages, `@ferriki/core` and `@ferriki/vite`, and,
+- Merging the release pull request tags `v<version>` and dispatches
+  `publish.yml` on that tag. The tag workflow publishes the platform packages,
+  `@ferriki/core` and `@ferriki/vite`, and,
   through the shared `publish-crates` action, the three crates in dependency
   order: `ferriki-textmate`, `ferriki-asset-gen`, then `ferriki`. `ferriki-core`
   remains private. Both registry jobs wait for a successful `CI` push run for
@@ -91,7 +92,8 @@ one product, one version, one release signal.
   gates. All release builds and publishers check out that commit. A manual
   recovery dispatch runs on the same tag ref so the OIDC event source and
   published bytes identify the same commit.
-- Product releases authenticate through Trusted Publishing; no long-lived
+- Product releases authenticate through Trusted Publishing in the tag-only
+  `npm-release` environment, with automatic deployment after verification. No long-lived
   registry token is stored in CI. The first npm package version must exist
   before its Trusted Publisher can be configured, so `@ferriki/vite` is seeded
   once with the `0.0.0-bootstrap.0` prerelease on the `bootstrap` dist-tag. The
@@ -106,8 +108,8 @@ one product, one version, one release signal.
 - A partial npm release is recovered from the original release tag and commit.
   Already public versions are reused only after their package identity,
   tarball digest and provenance source match that commit; missing versions
-  publish in dependency order. The workflow serializes main publication and
-  tag recovery so their registry writes cannot overlap. Existing versions can
+  publish in dependency order. The workflow queues publication and
+  tag recovery together so their registry writes cannot overlap. Existing versions can
   receive the selected dist-tag without republishing. The final product
   summary requires successful public verification of all npm packages and all
   three Rust crates.
@@ -143,3 +145,4 @@ one product, one version, one release signal.
 - 2026-10-10: Require source-pinned recovery for partial npm publication and both registries in the final product outcome (#246, #247).
 - 2026-11-10: Marks the original standards blueprint as historical provenance and links current project-infra guidance; executable release contracts are unchanged.
 - 2026-11-27: Include the local `ferriki` crate version in the separate fuzz lockfile release updates alongside `ferriki-asset-gen` and `ferriki-textmate` (#395).
+- 2026-12-13: Dispatch publication on the exact verified release tag and use the tag-only Trusted Publishing environment.

@@ -25,7 +25,7 @@ const outcome = [
   "## Ferriki release outcome: PUBLISHED",
   "",
   "- npm dist-tag: `latest`",
-  "- release-please: `success` (releases created: `true`)",
+  "- release tag validation: `success`",
   "- exact release source and CI gate: `success`",
   "- native build matrix: `success`",
   "- npm publication: `success`",
