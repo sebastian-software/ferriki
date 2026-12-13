@@ -278,6 +278,36 @@ try {
   console.log("Verified landscape menu scrolling and navigation.");
 
   await page.goto(new URL("/", origin).href, { waitUntil: "load" });
+  const comparison = page.getByRole("group", { name: "Vite example", exact: true });
+  const sheets = page.locator("#build-time .mono-sheet");
+  await comparison.getByRole("button", { name: "Source", exact: true }).click();
+  assert.equal(await sheets.count(), 1);
+  assert.match(await sheets.locator("pre").textContent(), /@ferriki\/core\/react\/macro/);
+  await comparison.getByRole("button", { name: "Output", exact: true }).click();
+  assert.equal(await sheets.count(), 1);
+  assert.equal(await sheets.locator("pre").textContent(), "export const answer = 42;");
+  await comparison.getByRole("button", { name: "Both", exact: true }).click();
+  assert.equal(await sheets.count(), 2);
+  const pictures = page.locator(".mono-photograph");
+  const sources = await pictures.evaluateAll(async (images) =>
+    Promise.all(
+      images.map(async (image) => {
+        image.loading = "eager";
+        await image.decode();
+        return image.currentSrc;
+      }),
+    ),
+  );
+  assert.equal(sources.length, 7);
+  assert.equal(new Set(sources).size, 7);
+  const installation = page.getByRole("group", { name: "Installation command", exact: true });
+  await installation.getByRole("button", { name: "Rust", exact: true }).click();
+  assert.equal(
+    await page.locator("#install .mono-command code").textContent(),
+    "cargo add ferriki --features remote",
+  );
+  await installation.getByRole("button", { name: "Vite", exact: true }).click();
+  assert.match(await page.locator("#install .mono-command code").textContent(), /@ferriki\/vite/);
   const themes = page.getByRole("group", { name: "Theme", exact: true });
   const token = page.locator(".fk-theme-sample .tok-string").first();
   await token.evaluate((element) => {

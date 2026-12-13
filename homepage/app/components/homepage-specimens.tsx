@@ -1,12 +1,10 @@
 import { useId, useState } from "ardo/react";
-import ardoLogo from "ferramenta-family/icons/ardo.svg?url";
 import {
   MonoCard,
   MonoCards,
+  MonoCompare,
   MonoCredit,
-  MonoFacing,
   MonoSegmented,
-  MonoSheet,
   MonoVerdict,
   MonoWide,
 } from "ferramenta-family/monografie";
@@ -136,18 +134,23 @@ export function MacroSheets() {
   const { macro } = samples;
   return (
     <figure className="mono-wide fk-gap">
-      <MonoFacing>
-        <MonoSheet label="As written" meta={macro.id.replace(/^\/src\//, "")}>
-          <Rendered html={macro.sourceHtml} />
-        </MonoSheet>
-        <MonoSheet label="What the build ships" meta="prepared code element">
-          <Rendered html={macro.preparedHtml} />
-        </MonoSheet>
-      </MonoFacing>
+      <MonoCompare
+        label="Vite example"
+        before={{
+          label: "Source",
+          meta: macro.id.replace(/^\/src\//, ""),
+          content: <Rendered html={macro.sourceHtml} />,
+        }}
+        after={{
+          label: "Output",
+          meta: "prepared code element",
+          content: <Rendered html={macro.preparedHtml} />,
+        }}
+      />
       <figcaption className="mono-caption">
         Real output of @ferriki/vite {samples.renderedWith["@ferriki/vite"]} with the
-        github-light-default theme. The component on the left becomes the finished block on the
-        right while Vite builds; the browser receives no highlighter.
+        github-light-default theme. Vite replaces the component with the finished block. Choose
+        Source or Output for a wider view.
       </figcaption>
     </figure>
   );
@@ -193,8 +196,8 @@ export function ThemeSwitch() {
         <Rendered html={themes.html} />
       </div>
       <figcaption className="mono-caption">
-        Real output of @ferriki/core {core}: one highlighting run, three themes as CSS rules.
-        Switching changes a single attribute; the token elements stay where they are.
+        Real output of @ferriki/core {core}. One highlighting run produces the markup for all three
+        themes.
       </figcaption>
     </figure>
   );
@@ -237,9 +240,6 @@ const kinds = {
   carries: "Runs on Ferriki",
 } as const;
 const engines = relations.filter((relation) => relation.kind !== "carries");
-const applications = relations.filter((relation) => relation.kind === "carries");
-const logos: Partial<Record<string, string>> = { ardo: ardoLogo };
-
 export function Company() {
   return (
     <MonoWide>
@@ -255,26 +255,6 @@ export function Company() {
           </MonoCard>
         ))}
       </MonoCards>
-      <div className="fk-apps">
-        {applications.map(({ tool }) => {
-          const logo = logos[tool.name];
-          if (logo === undefined) throw new Error(`Add the ${tool.name} logo to the homepage`);
-          return (
-            <div className="fk-app" key={tool.name}>
-              <img src={logo} alt={`${displayName(tool)} logo`} />
-              <div>
-                <h3>
-                  <a href={toolHref(tool)}>{displayName(tool)}</a>
-                </h3>
-                <p>
-                  {tool.what}. {tool.does}
-                </p>
-                <span className="fk-runs">{kinds.carries}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </MonoWide>
   );
 }
