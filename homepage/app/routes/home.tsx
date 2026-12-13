@@ -1,21 +1,16 @@
 import type { ArdoMetaFunction } from "ardo/runtime";
 
-import { Fragment } from "ardo/react";
-import { ArdoLink as Link } from "ardo/runtime";
 import {
-  MonoAction,
-  MonoClosing,
-  MonoColophon,
-  MonoEngraving,
-  MonoOpening,
+  MonoActions,
+  MonoProductPage,
+  type MonoProductPageProps,
 } from "ferramenta-family/monografie";
+import { opening } from "ferramenta-family/photography/ferriki";
 import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
 
 import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
-import { agreement } from "../components/homepage-data";
 import { BuildTime, Explainer, Prepared, Speed } from "../components/story-sections";
-import { grammarCount } from "../data/grammar-catalog";
-import { nodeVersion, releaseLine, rustVersion, themeCount } from "../version";
+import { nodeVersion, releaseLine, rustVersion } from "../version";
 
 // oxlint-disable-next-line react/only-export-components -- Ardo reads route metadata.
 export const meta: ArdoMetaFunction = () => [
@@ -33,111 +28,81 @@ const member = family.find((entry) => entry.name === "ferriki");
 if (member === undefined) throw new Error("Ferriki is missing from the family registry.");
 const tool = member;
 
-function Actions() {
-  return (
-    <>
-      <MonoAction href="/guide/getting-started" primary detail="npm install @ferriki/core">
-        Start with Node.js
-      </MonoAction>
-      <MonoAction href="/rust/getting-started" detail="cargo add ferriki">
-        Start with Rust
-      </MonoAction>
-    </>
-  );
-}
-
-function Opening() {
-  return (
-    <MonoOpening
-      product="ferriki"
-      instrumentLabel="Ferriki's instrument: a token register on a machined steel plate. Plain engraved token groups run along a guide, pass under a registration head that holds a rust-brown theme cassette, and leave inlaid in brown, green and blue."
-      kicker={`${displayName(tool)} ${releaseLine}, ${tool.what.toLowerCase()} for Node.js, Rust and Vite`}
-      title="Your editor’s colors, on your page."
-      subtitle="Highlighted natively, with Shiki’s familiar calls."
-      standfirst="Ferriki turns source code into colored HTML for documentation sites, blogs, component libraries and build tools. It reads the TextMate grammars and themes that VS Code uses, follows languages nested inside one another, and runs in native Rust: from Node.js, from a Rust program, or inside your Vite build."
-      actions={<Actions />}
-      facts={[
-        {
-          value: (
-            <>
-              <em>{agreement.same}</em> of {agreement.of}
-            </>
-          ),
-          label: "repository files with the same HTML as Shiki",
-        },
-        { value: <em>{grammarCount}</em>, label: "grammars in the standard packages" },
-        { value: <em>{themeCount}</em>, label: "themes, as inline styles or as CSS" },
-        {
-          value: `Node.js ${nodeVersion}+`,
-          label: `Rust ${rustVersion}+, MIT or Apache-2.0`,
-        },
-      ]}
-    />
-  );
-}
-
-// Keys are written out: minified builds do not keep function names.
-const chapters = [
-  { key: "explainer", Chapter: Explainer },
-  { key: "speed", Chapter: Speed },
-  { key: "prepared", Chapter: Prepared },
-  { key: "build-time", Chapter: BuildTime },
-  { key: "themes", Chapter: Themes },
-  { key: "code", Chapter: Code },
-  { key: "compatibility", Chapter: Compatibility },
-  { key: "coverage", Chapter: Coverage },
-  { key: "family", Chapter: Family },
-];
-
-function Origin() {
-  return (
-    <section aria-label="Origin">
-      <div className="mono-axis">
-        <MonoColophon>
-          {tool.proof} Ferriki checks itself against Shiki&rsquo;s tests, and its tokenizer is a
-          port of Microsoft&rsquo;s vscode-textmate. It is an independent project, one of the
-          Ferramenta engines, made by {WORKSHOP.name} in {WORKSHOP.place}.
-        </MonoColophon>
-      </div>
-    </section>
-  );
-}
-
-/** The actions again, under the published anchors #start and #work. */
-function Closing() {
-  return (
-    <div id="start">
-      <MonoClosing
-        title={<span id="work">Give your next build a head start.</span>}
-        standfirst="Choose a language and a theme. Ferriki brings the prepared scanners and turns your code into HTML and CSS, ready for the page."
-        actions={<Actions />}
-        links={
-          <>
-            <a href="https://www.npmjs.com/package/@ferriki/core">npm</a>
-            <a href="https://crates.io/crates/ferriki">crates.io</a>
-            <a href="https://github.com/sebastian-software/ferriki">GitHub repository</a>
-            <Link to="/guide/getting-started">Documentation</Link>
-            <a href={WORKSHOP.consulting}>Integration and support</a>
-          </>
-        }
-      />
-    </div>
-  );
-}
+const installation = {
+  label: "10 / Installation",
+  title: "Highlight your first block.",
+  tone: "graphite",
+  lead: (
+    <span id="start">
+      Choose where to run Ferriki. Use Node.js in a publishing script, Rust in your application or
+      Vite when you build a site.
+    </span>
+  ),
+  commands: [
+    {
+      value: "node",
+      label: "Node.js",
+      command: "npm install @ferriki/core",
+      note: `Requires Node.js ${nodeVersion} or newer.`,
+    },
+    {
+      value: "rust",
+      label: "Rust",
+      command: "cargo add ferriki --features remote",
+      note: `Requires Rust ${rustVersion} or newer. The remote feature fetches standard language packages.`,
+    },
+    {
+      value: "vite",
+      label: "Vite",
+      command: "npm install -D @ferriki/core @ferriki/vite",
+      note: "Use the adapter with Vite 8.",
+    },
+  ],
+} satisfies MonoProductPageProps["install"];
 
 export default function HomePage() {
   return (
-    <>
-      <Opening />
-      {chapters.map(({ key, Chapter }, index) => (
-        <Fragment key={key}>
-          <MonoEngraving seed={index + 1} />
-          <Chapter />
-        </Fragment>
-      ))}
-      <MonoEngraving seed={chapters.length + 1} />
-      <Origin />
-      <Closing />
-    </>
+    <MonoProductPage
+      hero={{
+        product: "ferriki",
+        photo: opening,
+        instrumentLabel: opening.alt,
+        kicker: `${tool.what} · ${releaseLine} · Rust, Node.js and Vite`,
+        title: displayName(tool),
+        subtitle: "Your editor’s colors, on your page.",
+        pitch: (
+          <>
+            Turn source code into highlighted HTML for documentation, blogs and component libraries.
+            Ferriki runs TextMate grammars in native Rust and reads the themes you use in VS Code.
+            <a href="#sample"> Explore a line of code ↓</a>
+          </>
+        ),
+      }}
+      guide="/guide/getting-started"
+      install={installation}
+      links={
+        <MonoActions>
+          <a href="/guide/getting-started">Start with Node.js</a>
+          <a href="/rust/getting-started">Start with Rust</a>
+          <a href="/guide/build-time-macros">Set up Vite</a>
+          <a href="https://www.npmjs.com/package/@ferriki/core">npm ↗</a>
+          <a href="https://crates.io/crates/ferriki">crates.io ↗</a>
+          <a href={tool.repo}>GitHub ↗</a>
+          <a id="work" href={WORKSHOP.consulting}>
+            Integration and support ↗
+          </a>
+        </MonoActions>
+      }
+    >
+      <Explainer />
+      <Speed />
+      <Prepared />
+      <BuildTime />
+      <Themes />
+      <Code />
+      <Compatibility />
+      <Coverage />
+      <Family />
+    </MonoProductPage>
   );
 }

@@ -1,7 +1,7 @@
 /*
  * Ferriki's own specimens on the Monografie homepage: the token register,
  * highlighted code on the sheets and cards, the diagnostics lists and the
- * application card. Everything is scoped to `fk-` classes and takes the
+ * language examples. Everything is scoped to `fk-` classes and takes the
  * package's `--mono-*` tokens; the page system itself lives in
  * ferramenta-family. scripts/verify-build.mjs fails on a selector without an
  * `fk-` class.
@@ -195,53 +195,10 @@
   font: 400 15px/1.55 var(--mono-sans);
   color: var(--mono-ink-2);
 }
-.fk-apps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 22px;
-  margin: 28px 0 0;
-}
-.fk-app {
-  background: #fff;
-  padding: 22px 24px;
-  box-shadow:
-    0 0 0 1px var(--mono-hair-2),
-    0 14px 28px -24px rgba(38, 35, 31, 0.5);
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 16px;
-  align-items: start;
-}
-.fk-app img {
-  width: 52px;
-  height: 52px;
-}
-.fk-app h3 {
-  font: 600 18px/1.2 var(--mono-sans);
-  margin: 2px 0 4px;
-  color: var(--mono-ink);
-}
-.fk-app p {
-  margin: 0 0 6px;
-  font-size: 16px;
-}
-.fk-app .fk-runs {
-  font: 400 12.5px/1.4 var(--mono-mono);
-  color: var(--mono-ink-3);
-}
-
 /* ---------- Phone ---------- */
 @media (max-width: 640px) {
   .fk-readout .fk-readout-token {
     font-size: 19px;
-  }
-  .fk-app {
-    grid-template-columns: 40px 1fr;
-    padding: 18px;
-  }
-  .fk-app img {
-    width: 40px;
-    height: 40px;
   }
 }
 
@@ -251,4 +208,7 @@
   .fk-site *::after {
     transition: none !important;
   }
+}
+.fk-themes > .mono-caption {
+  color: var(--mono-paper);
 }

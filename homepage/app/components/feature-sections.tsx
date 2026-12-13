@@ -1,12 +1,16 @@
 /* cspell:words syntect */
 import { ArdoLink as Link } from "ardo/runtime";
 import {
+  MonoActions,
+  MonoApplications,
+  MonoChapter,
   MonoCredit,
-  MonoPassage,
   MonoProofs,
-  MonoSection,
+  MonoSpread,
   MonoTerms,
 } from "ferramenta-family/monografie";
+import { finished, palette, register } from "ferramenta-family/photography/ferriki";
+import { family, WORKSHOP } from "ferramenta-family/registry";
 
 import { grammarCount } from "../data/grammar-catalog";
 import { standardGroups } from "../data/grammar-groups";
@@ -14,95 +18,88 @@ import { nodeVersion, rustVersion, themeCount } from "../version";
 import { agreement } from "./homepage-data";
 import { CodeCards, Company, ThemeSwitch } from "./homepage-specimens";
 
-/* The homepage's later chapters: themes, code, compatibility, coverage and the
-   rest of the workshop. The published anchors (#themes, #code, #coverage,
-   #pipeline) stay where links expect them. */
-
 export function Themes() {
   return (
-    <MonoSection
+    <MonoChapter
       id="themes"
-      title="Style once. Switch themes freely."
-      standfirst="Class-based output keeps the token names in the markup and the colors in a stylesheet. Another theme is another rule, not another highlighting run."
+      label="05 / Themes"
+      title="Change the ink. Keep the type."
+      photo={{ ...palette, position: "right" }}
+      tone="graphite"
+      lead="A reader switches to dark mode. With class-based output, the same tokens stay on the page. A different stylesheet supplies their colors. Try three themes on the same TypeScript function."
     >
-      <MonoPassage
-        note={{
-          term: "Class-based output",
-          children: "Each token carries class names; a stylesheet decides its color.",
-        }}
-      >
-        <p>
-          Inline colors are the simplest output: every token carries its color in a style attribute.
-          That works until a site needs a dark mode, a second theme or one color of its own. Then
-          every code block has to be highlighted again for each look.
-        </p>
-      </MonoPassage>
-      <p>
-        With <code>codeToHtmlWithCss</code>, Ferriki writes each token&rsquo;s scope into its
-        classes and returns the themes as CSS. Dark mode becomes one attribute on the page, and your
-        own stylesheet can restyle a single kind of token, as the second switch shows.
-      </p>
       <ThemeSwitch />
-      <p>
-        <Link to="/guide/class-highlighting">Work with class-based output</Link>
-      </p>
-    </MonoSection>
+      <MonoSpread layout="balanced">
+        <div>
+          <h3>One fixed look</h3>
+          <p>
+            Inline styles put the color on each token. That makes a self-contained snippet easy to
+            paste into a page.
+          </p>
+        </div>
+        <div>
+          <h3>Several looks, one block</h3>
+          <p>
+            Use <code>codeToHtmlWithCss</code> to get token classes and theme rules. Switch a single
+            attribute to change the palette, or override just the strings with your own CSS.{" "}
+            <Link to="/guide/class-highlighting">See the stylesheet.</Link>
+          </p>
+        </div>
+      </MonoSpread>
+    </MonoChapter>
   );
 }
 
 export function Code() {
   return (
-    <MonoSection
+    <MonoChapter
       id="code"
-      title="Familiar calls, native underneath."
-      standfirst="Start with Shiki-style calls in Node.js, or use the engine directly from Rust."
+      label="06 / Node.js and Rust"
+      title="Two ways to print a line."
+      lead="If you use Shiki, you already know the shape of the Node.js calls. Create a highlighter, choose a theme and call codeToHtml. A Rust application can use the engine directly."
     >
-      <p>
-        Coming from Shiki, the calls will look familiar: <code>createHighlighter</code>,{" "}
-        <code>codeToHtml</code>, the themes map, transformers and decorations. Ferriki covers that
-        HTML API with its own native engine. It runs in Node.js and in Rust, not in the browser; by
-        the time a page loads, its work is done.
-      </p>
-      <MonoPassage
-        note={{
-          side: "right",
-          term: "Compiled module",
-          children:
-            "A binary built for each platform, installed with the npm package. No build step on your side.",
-        }}
-      >
-        <p>
-          The npm package brings a compiled binary for Linux, macOS on Apple Silicon and Windows.
-          The Rust crate needs no Node.js at all, and its optional <code>remote</code> feature
-          downloads the same release-pinned grammars and themes.
-        </p>
-      </MonoPassage>
       <CodeCards rust={rustVersion} node={nodeVersion} />
-      <p>
+      <MonoSpread layout="balanced">
+        <div>
+          <h3>From Node.js</h3>
+          <p>
+            The npm package brings the native binary for Linux, Apple Silicon Macs and Windows. Keep
+            your themes, transformers and decorations as you move an existing publishing script
+            across.
+          </p>
+        </div>
+        <div>
+          <h3>From Rust</h3>
+          <p>
+            Enable the <code>remote</code> feature to fetch the same release-pinned grammars and
+            themes. The crate runs without Node.js.
+          </p>
+        </div>
+      </MonoSpread>
+      <MonoActions>
         <Link to="/guide/migrating-from-shiki">Migrate from Shiki</Link>
-        {" · "}
         <Link to="/guide/ferriki-and-syntect">Ferriki and syntect</Link>
-        {" · "}
         <Link to="/guide/api">API overview</Link>
-      </p>
-    </MonoSection>
+      </MonoActions>
+    </MonoChapter>
   );
 }
 
 export function Compatibility() {
   return (
-    <MonoSection
+    <MonoChapter
       id="compatibility"
-      title="The same HTML as Shiki."
-      standfirst={`On our ${agreement.of} repository files, Ferriki’s HTML matched Shiki’s byte for byte.`}
+      label="07 / Compatibility"
+      title="Compare the output, byte by byte."
+      tone="sheet"
+      photo={{ ...register, position: "left" }}
+      lead={
+        <>
+          On {agreement.of} repository files, Ferriki produced the same HTML as Shiki. That
+          comparison catches differences in markup even when two pages look identical.
+        </>
+      }
     >
-      <p>
-        Compatibility is checked, not claimed. Shiki&rsquo;s own test suite runs unchanged against
-        Ferriki&rsquo;s engine from a pinned copy in the repository. The tokenizer is a mechanical
-        port of vscode-textmate, the library inside VS Code, and is checked against its test cases.
-        Tests outside Ferriki&rsquo;s scope are listed with their reasons instead of being skipped
-        quietly.
-      </p>
       <MonoProofs
         items={[
           {
@@ -113,29 +110,45 @@ export function Compatibility() {
       />
       <MonoCredit>
         Measured {agreement.measured} with Ferriki {agreement.ferriki} and Shiki {agreement.shiki},
-        using Oniguruma in WebAssembly as Shiki&rsquo;s engine.{" "}
-        <Link to="/evidence/compatibility">What compatibility covers</Link>
+        using Oniguruma in WebAssembly as Shiki’s engine.
       </MonoCredit>
-    </MonoSection>
+      <MonoSpread layout="balanced">
+        <div>
+          <h3>Check the HTML</h3>
+          <p>
+            The repository keeps a pinned copy of Shiki’s tests and runs the applicable cases
+            unchanged. The compatibility report lists exclusions and the reason for each one.
+          </p>
+        </div>
+        <div>
+          <h3>Check the grammar</h3>
+          <p>
+            Ferriki’s Rust tokenizer is a port of vscode-textmate, the library inside VS Code. Its
+            own test cases check how nested languages and grammar rules interact.{" "}
+            <Link to="/evidence/compatibility">Inspect the tests.</Link>
+          </p>
+        </div>
+      </MonoSpread>
+    </MonoChapter>
   );
 }
 
 export function Coverage() {
   return (
-    <MonoSection
+    <MonoChapter
       id="coverage"
-      title="Built for the code you publish."
-      standfirst={`${grammarCount} grammars and ${themeCount} themes ship as standard packages, from TypeScript and Rust to Vue, Svelte and Astro.`}
+      label="08 / Language support"
+      title="One file, several languages."
+      lead={
+        <>
+          A Vue component can contain markup, CSS and JavaScript. Ferriki follows the language at
+          each position. The standard packages cover {grammarCount} grammars and {themeCount}{" "}
+          themes.
+        </>
+      }
     >
-      <p>
-        Component formats are where highlighters tend to struggle. A Vue or Svelte file holds
-        markup, styles and script; an Astro file adds expressions inside the markup. TextMate
-        grammars describe those languages inside one another, and Ferriki follows them. Grammars
-        that only serve as building blocks, such as the expressions inside an Angular template, load
-        with the language that needs them.
-      </p>
       <MonoTerms
-        className="mono-wide fk-gap"
+        className="fk-gap"
         columns={3}
         prose
         items={standardGroups.map((group) => ({
@@ -143,26 +156,45 @@ export function Coverage() {
           description: group.description,
         }))}
       />
-      <p>
-        Your own grammars and themes register as JSON, with embedded languages and injections.{" "}
-        <Link to="/guide/languages-and-themes">Every language and theme</Link>
-      </p>
-    </MonoSection>
+      <MonoSpread layout="balanced">
+        <div>
+          <h3>Use the standard packages</h3>
+          <p>
+            Some grammars exist only to help another language. The expressions in an Angular
+            template load with the grammar that needs them.
+          </p>
+        </div>
+        <div>
+          <h3>Bring your own</h3>
+          <p>
+            Register grammars and themes as JSON, including embedded languages and injections.{" "}
+            <Link to="/guide/languages-and-themes">Browse the catalog.</Link>
+          </p>
+        </div>
+      </MonoSpread>
+    </MonoChapter>
   );
 }
 
 export function Family() {
+  const member = family.find((entry) => entry.name === "ferriki");
   return (
-    <MonoSection
+    <MonoChapter
       id="pipeline"
-      title="Good company."
-      standfirst="Ferriki works on its own. These are the places where it meets the rest of the workshop."
+      label="09 / In production"
+      title="The page in your hands."
+      tone="sheet"
+      photo={{ ...finished, position: "right" }}
+      lead={
+        <>
+          The examples on this page come from Ferriki. Open the guide to see the same engine at work
+          inside a documentation site. We maintain Ferriki at {WORKSHOP.name} in {WORKSHOP.place}.
+        </>
+      }
     >
-      <p>
-        Each engine in the workshop has its own job and its own API, and none needs another beside
-        it. Where two fit together, the cards below say how.
-      </p>
       <Company />
-    </MonoSection>
+      <MonoApplications engine="ferriki" />
+      <MonoCredit>{member?.proof} Ferriki is available under MIT or Apache-2.0.</MonoCredit>
+    </MonoChapter>
   );
 }

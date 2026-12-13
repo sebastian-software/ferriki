@@ -99,7 +99,7 @@ function Tokens({ active, onActive }: TokensProps) {
                 className="fk-token"
                 data-active={same(active, token.at) ? "" : undefined}
                 style={{ color: token.color }}
-                onMouseEnter={() => {
+                onPointerEnter={() => {
                   onActive(token.at);
                 }}
               >
@@ -138,7 +138,7 @@ export function TokenRegister() {
       <figcaption className="mono-caption">
         Real output of @ferriki/core {samples.renderedWith["@ferriki/core"]}: the tokens its
         transformers receive, each with its scope path and its color from {register.theme}. Point at
-        a token, or choose one above.
+        or tap a token, or choose one above.
       </figcaption>
     </figure>
   );
