@@ -9,6 +9,7 @@ import { opening } from "ferramenta-family/photography/ferriki";
 import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
 
 import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
+import { corpus } from "../components/homepage-data";
 import { BuildTime, Explainer, Prepared, Speed } from "../components/story-sections";
 import { nodeVersion, releaseLine, rustVersion } from "../version";
 
@@ -72,9 +73,10 @@ export default function HomePage() {
         subtitle: "Your editor’s colors, on your page.",
         pitch: (
           <>
-            Turn source code into highlighted HTML for documentation, blogs and component libraries.
-            Ferriki runs TextMate grammars in native Rust and reads the themes you use in VS Code.
-            <a href="#sample"> Explore a line of code ↓</a>
+            Give readers the familiar cues of your VS Code theme. Ferriki runs TextMate grammars at
+            build time and sends the browser finished HTML. Across {corpus.files} files in{" "}
+            {corpus.languages} languages, it took less time overall than either Shiki engine.{" "}
+            <a href="#evidence">Compare the timings&nbsp;↓</a>
           </>
         ),
       }}

@@ -75,8 +75,8 @@ export function Speed() {
           <h3>Where the time goes</h3>
           <p>
             Ferriki matches patterns in native Rust. Shiki runs Oniguruma in WebAssembly or
-            translates patterns to JavaScript. Switch machines above to see how those choices play
-            out across the same files.
+            translates patterns to JavaScript. Compare Linux and macOS above to see how long each
+            engine took to highlight the same files.
           </p>
         </div>
         <div>
@@ -84,7 +84,7 @@ export function Speed() {
           <p>
             After {memoryWorkload.renders} renders of {memoryWorkload.files} repository files, the
             Ferriki process used about {memorySaved}% less memory than Shiki’s WebAssembly engine on
-            both test machines.
+            Linux and macOS.
           </p>
         </div>
       </MonoSpread>
