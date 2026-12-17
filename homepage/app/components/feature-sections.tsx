@@ -32,9 +32,10 @@ export function Themes() {
       lead={
         <>
           <p>
-            A reader switches to dark mode. If every token carries one color in an inline style,
-            that color was fixed the moment the HTML was written, and the code block stays in the
-            old theme while the page around it changes.
+            A reader switches to dark mode. If every token carries a single color in an inline
+            style, that color was fixed the moment the HTML was written. Unless you rendered a light
+            and dark pair up front, the code block stays in the old theme while the page around it
+            changes.
           </p>
           <p>
             With class-based output, Ferriki writes the tokens once with classes that name their
