@@ -12,15 +12,7 @@
   min-height: 100vh;
 }
 
-/* Room between a specimen and the reading text that follows it. */
-.fk-gap {
-  margin-bottom: 44px;
-}
-
 /* ---------- The token register ---------- */
-.fk-register {
-  margin-top: 56px;
-}
 /* The example choices wrap on a phone instead of widening the page. */
 :is(.fk-register, .fk-themes) .mono-seg {
   flex-wrap: wrap;
@@ -136,9 +128,6 @@
 }
 
 /* ---------- Theme switch ---------- */
-.fk-themes {
-  margin-top: 48px;
-}
 .fk-themes .fk-controls {
   display: flex;
   flex-wrap: wrap;
@@ -173,9 +162,6 @@
 .fk-out-list li span:last-child {
   color: var(--mono-ink);
   font-variant-numeric: tabular-nums;
-}
-.mono-table.fk-first-use {
-  margin-top: 48px;
 }
 .mono-table.fk-first-use caption {
   caption-side: bottom;

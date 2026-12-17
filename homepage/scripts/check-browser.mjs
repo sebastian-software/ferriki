@@ -288,7 +288,7 @@ try {
   assert.equal(await sheets.locator("pre").textContent(), "export const answer = 42;");
   await comparison.getByRole("button", { name: "Both", exact: true }).click();
   assert.equal(await sheets.count(), 2);
-  const pictures = page.locator(".mono-photograph");
+  const pictures = page.locator(".mono-photograph, .mono-interlude img");
   const sources = await pictures.evaluateAll(async (images) =>
     Promise.all(
       images.map(async (image) => {

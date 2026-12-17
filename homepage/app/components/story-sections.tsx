@@ -3,11 +3,10 @@ import {
   MonoChapter,
   MonoCredit,
   MonoDisclosure,
-  MonoPhotograph,
   MonoSpread,
   MonoTerms,
 } from "ferramenta-family/monografie";
-import { grammar, motion, proof } from "ferramenta-family/photography/ferriki";
+import { grammar, proof } from "ferramenta-family/photography/ferriki";
 
 import { corpus, memorySaved, memoryWorkload } from "./homepage-data";
 import { DiagnosticsCards, FirstUseTable, MacroSheets } from "./homepage-specimens";
@@ -18,9 +17,8 @@ export function Explainer() {
   return (
     <MonoChapter
       id="sample"
-      label="01 / Syntax highlighting"
+      label="Syntax highlighting"
       title="What color is a name?"
-      tone="sheet"
       photo={{ ...proof, position: "right" }}
       lead={
         <>
@@ -57,8 +55,10 @@ export function Speed() {
   return (
     <MonoChapter
       id="evidence"
-      label="02 / Performance"
+      label="Performance"
+      bridge="Tracing every token through its grammar takes work, and a site repeats it for every example."
       title="Every code block adds up."
+      align="end"
       lead={
         <>
           Every rebuild pays for every example. Across {corpus.files} files in {corpus.languages}{" "}
@@ -68,7 +68,6 @@ export function Speed() {
         </>
       }
     >
-      <MonoPhotograph {...motion} />
       <SpeedChart />
       <MonoSpread layout="balanced">
         <div>
@@ -115,18 +114,20 @@ export function Prepared() {
   return (
     <MonoChapter
       id="prepared-regex"
-      label="03 / Prepared grammars"
+      label="Prepared grammars"
+      bridge="Some of that time passes before the first line gets a color."
       title="Start with the rollers set."
-      tone="sheet"
       photo={{ ...grammar, position: "left" }}
       lead="A grammar can contain hundreds of regular expressions. Preparing them on every build costs time before the first line gets its colors. Ferriki ships that work with the language."
     >
-      <MonoTerms className="fk-gap" items={steps} prose />
-      <h3>What happens on the first call?</h3>
-      <p>
-        Two fresh highlighters read the HTML example above. Compare how many patterns each one has
-        to compile. The timings start with the downloads already in the cache.
-      </p>
+      <MonoTerms items={steps} prose />
+      <div>
+        <h3>What happens on the first call?</h3>
+        <p>
+          Two fresh highlighters read the HTML example above. Compare how many patterns each one has
+          to compile. The timings start with the downloads already in the cache.
+        </p>
+      </div>
       <DiagnosticsCards />
       <FirstUseTable />
       <MonoDisclosure summary="What does preparation cost?">
@@ -150,7 +151,8 @@ export function BuildTime() {
   return (
     <MonoChapter
       id="build-time"
-      label="04 / Vite"
+      label="Vite"
+      bridge="All of that work can happen before your reader opens the page."
       title="Print once. Read anywhere."
       lead="Write an example beside the component that explains it. Ferriki highlights it during the build. Your reader gets the finished HTML and CSS without downloading a grammar or running a highlighter."
     >

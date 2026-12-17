@@ -3,6 +3,8 @@ import { ArdoLink as Link } from "ardo/runtime";
 import {
   MonoActions,
   MonoApplications,
+  MonoAside,
+  MonoAsides,
   MonoChapter,
   MonoCredit,
   MonoProofs,
@@ -22,30 +24,31 @@ export function Themes() {
   return (
     <MonoChapter
       id="themes"
-      label="05 / Themes"
+      label="Themes"
+      bridge="The finished HTML still leaves one choice to the reader: light or dark."
       title="Change the ink. Keep the type."
       photo={{ ...palette, position: "right" }}
       tone="graphite"
       lead="A reader switches to dark mode. With class-based output, the same tokens stay on the page. A different stylesheet supplies their colors. Try three themes on the same TypeScript function."
     >
       <ThemeSwitch />
-      <MonoSpread layout="balanced">
-        <div>
-          <h3>One fixed look</h3>
+      <MonoAsides>
+        <MonoAside label="One fixed look">
           <p>
             Inline styles put the color on each token. That makes a self-contained snippet easy to
             paste into a page.
           </p>
-        </div>
-        <div>
-          <h3>Several looks, one block</h3>
+        </MonoAside>
+        <MonoAside
+          label="Several looks, one block"
+          links={<Link to="/guide/class-highlighting">See the stylesheet</Link>}
+        >
           <p>
             Use <code>codeToHtmlWithCss</code> to get token classes and theme rules. Switch a single
-            attribute to change the palette, or override just the strings with your own CSS.{" "}
-            <Link to="/guide/class-highlighting">See the stylesheet.</Link>
+            attribute to change the palette, or override just the strings with your own CSS.
           </p>
-        </div>
-      </MonoSpread>
+        </MonoAside>
+      </MonoAsides>
     </MonoChapter>
   );
 }
@@ -54,8 +57,10 @@ export function Code() {
   return (
     <MonoChapter
       id="code"
-      label="06 / Node.js and Rust"
+      label="Node.js and Rust"
+      bridge="So far the page has shown results. Here are the calls behind them."
       title="Two ways to print a line."
+      align="end"
       lead="If you use Shiki, you already know the shape of the Node.js calls. Create a highlighter, choose a theme and call codeToHtml. A Rust application can use the engine directly."
     >
       <CodeCards rust={rustVersion} node={nodeVersion} />
@@ -89,9 +94,9 @@ export function Compatibility() {
   return (
     <MonoChapter
       id="compatibility"
-      label="07 / Compatibility"
+      label="Compatibility"
+      bridge="Familiar calls only help if they return the same markup."
       title="Compare the output, byte by byte."
-      tone="sheet"
       photo={{ ...register, position: "left" }}
       lead={
         <>
@@ -137,7 +142,8 @@ export function Coverage() {
   return (
     <MonoChapter
       id="coverage"
-      label="08 / Language support"
+      label="Language support"
+      bridge="Real files rarely stay in one language."
       title="One file, several languages."
       lead={
         <>
@@ -148,7 +154,6 @@ export function Coverage() {
       }
     >
       <MonoTerms
-        className="fk-gap"
         columns={3}
         prose
         items={standardGroups.map((group) => ({
@@ -181,9 +186,9 @@ export function Family() {
   return (
     <MonoChapter
       id="pipeline"
-      label="09 / In production"
+      label="In production"
+      bridge="Every example so far was printed by the same engine."
       title="The page in your hands."
-      tone="sheet"
       photo={{ ...finished, position: "right" }}
       lead={
         <>

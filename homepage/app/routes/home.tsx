@@ -2,10 +2,11 @@ import type { ArdoMetaFunction } from "ardo/runtime";
 
 import {
   MonoActions,
+  MonoInterlude,
   MonoProductPage,
   type MonoProductPageProps,
 } from "ferramenta-family/monografie";
-import { opening } from "ferramenta-family/photography/ferriki";
+import { motion, opening } from "ferramenta-family/photography/ferriki";
 import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
 
 import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
@@ -30,8 +31,10 @@ if (member === undefined) throw new Error("Ferriki is missing from the family re
 const tool = member;
 
 const installation = {
-  label: "10 / Installation",
+  label: "Installation",
+  bridge: "You have seen what Ferriki prints. Now set it up for your own code.",
   title: "Highlight your first block.",
+  align: "end",
   tone: "graphite",
   lead: (
     <span id="start">
@@ -97,6 +100,7 @@ export default function HomePage() {
       }
     >
       <Explainer />
+      <MonoInterlude {...motion} />
       <Speed />
       <Prepared />
       <BuildTime />
