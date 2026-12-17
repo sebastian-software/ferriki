@@ -3,11 +3,10 @@ import {
   MonoChapter,
   MonoCredit,
   MonoDisclosure,
-  MonoPhotograph,
   MonoSpread,
   MonoTerms,
 } from "ferramenta-family/monografie";
-import { grammar, motion, proof } from "ferramenta-family/photography/ferriki";
+import { grammar, proof } from "ferramenta-family/photography/ferriki";
 
 import { corpus, memorySaved, memoryWorkload } from "./homepage-data";
 import { DiagnosticsCards, FirstUseTable, MacroSheets } from "./homepage-specimens";
@@ -18,15 +17,22 @@ export function Explainer() {
   return (
     <MonoChapter
       id="sample"
-      label="01 / Syntax highlighting"
+      label="Syntax highlighting"
       title="What color is a name?"
-      tone="sheet"
       photo={{ ...proof, position: "right" }}
       lead={
         <>
-          In <code>let size = 24</code>, color separates the keyword from the value. Now put a
-          variable inside a greeting, inside a script, inside HTML. How does the editor know where
-          the string stops and the variable begins?
+          <p>
+            In <code>let size = 24</code>, color separates the keyword from the value. Now put a
+            variable inside a greeting, inside a script, inside HTML. How does the editor know where
+            the string stops and the variable begins?
+          </p>
+          <p>
+            Get it wrong and a reader sees a variable colored like plain text, or a whole script
+            colored like one long string. Editors answer the question with TextMate grammars, which
+            track the context from one line to the next. Ferriki runs the same kind of grammar, with
+            a tokenizer ported from the one inside VS Code, and writes the result as HTML.
+          </p>
         </>
       }
     >
@@ -57,18 +63,27 @@ export function Speed() {
   return (
     <MonoChapter
       id="evidence"
-      label="02 / Performance"
+      label="Performance"
+      bridge="Tracing every token through its grammar takes work, and a site repeats it for every example."
       title="Every code block adds up."
+      align="end"
       lead={
         <>
-          Every rebuild pays for every example. Across {corpus.files} files in {corpus.languages}{" "}
-          languages, Ferriki took less time overall than either Shiki engine. Prism was quicker,
-          with simpler grammars.{" "}
-          <Link to="/guide/ferriki-vs-prism">See where the colors differ.</Link>
+          <p>
+            Every rebuild of a documentation site highlights every example again. With a few blocks
+            nobody notices. With hundreds of examples across a site, or a preview that rebuilds
+            while you write, the highlighter’s share of the wait starts to show.
+          </p>
+          <p>
+            We timed the same {corpus.files} files in {corpus.languages} languages, each as a short
+            example and a large file, with every highlighter already loaded. Ferriki took less time
+            overall than either Shiki engine. Prism was quicker, with simpler grammars that tell
+            fewer parts of the code apart.{" "}
+            <Link to="/guide/ferriki-vs-prism">See where the colors differ.</Link>
+          </p>
         </>
       }
     >
-      <MonoPhotograph {...motion} />
       <SpeedChart />
       <MonoSpread layout="balanced">
         <div>
@@ -115,18 +130,34 @@ export function Prepared() {
   return (
     <MonoChapter
       id="prepared-regex"
-      label="03 / Prepared grammars"
+      label="Prepared grammars"
+      bridge="Some of that time passes before the first line gets a color."
       title="Start with the rollers set."
-      tone="sheet"
       photo={{ ...grammar, position: "left" }}
-      lead="A grammar can contain hundreds of regular expressions. Preparing them on every build costs time before the first line gets its colors. Ferriki ships that work with the language."
+      lead={
+        <>
+          <p>
+            A grammar can contain hundreds of regular expressions, and each one has to be compiled
+            before it can match anything. A highlighter that prepares them itself pays that cost in
+            every new process, before the first line gets its colors.
+          </p>
+          <p>
+            Ferriki moves the work to the moment a language package is built. A new process restores
+            the prepared scanners from the disk cache instead of compiling them again, and the
+            grammar keeps its behavior. The price is a larger download, covered at the end of this
+            chapter.
+          </p>
+        </>
+      }
     >
-      <MonoTerms className="fk-gap" items={steps} prose />
-      <h3>What happens on the first call?</h3>
-      <p>
-        Two fresh highlighters read the HTML example above. Compare how many patterns each one has
-        to compile. The timings start with the downloads already in the cache.
-      </p>
+      <MonoTerms items={steps} prose />
+      <div>
+        <h3>What happens on the first call?</h3>
+        <p>
+          Two fresh highlighters read the HTML example above. Compare how many patterns each one has
+          to compile. The timings start with the downloads already in the cache.
+        </p>
+      </div>
       <DiagnosticsCards />
       <FirstUseTable />
       <MonoDisclosure summary="What does preparation cost?">
@@ -150,9 +181,24 @@ export function BuildTime() {
   return (
     <MonoChapter
       id="build-time"
-      label="04 / Vite"
+      label="Vite"
+      bridge="All of that work can happen before your reader opens the page."
       title="Print once. Read anywhere."
-      lead="Write an example beside the component that explains it. Ferriki highlights it during the build. Your reader gets the finished HTML and CSS without downloading a grammar or running a highlighter."
+      lead={
+        <>
+          <p>
+            The best place for a code example is beside the component that explains it. Highlight it
+            in the browser, though, and every reader downloads grammars and runs a highlighter
+            before the example gets its colors.
+          </p>
+          <p>
+            With the Vite 8 adapter, Ferriki highlights the example during the build and replaces it
+            with finished HTML and CSS. The reader downloads no grammar and runs no highlighter;
+            React’s <code>&lt;Code /&gt;</code> keeps only a small module that displays the prepared
+            block. Compare the source and the output below.
+          </p>
+        </>
+      }
     >
       <MacroSheets />
       <MonoSpread layout="balanced">
@@ -160,7 +206,9 @@ export function BuildTime() {
           <h3>Inside a Vite build</h3>
           <p>
             The adapter finds <code>code()</code> calls and <code>&lt;Code /&gt;</code> elements in
-            your components. It replaces static examples with the prepared markup.
+            your components and replaces them with the prepared markup. Their language and source
+            must be literal. The macro cannot evaluate a variable, so anything dynamic fails the
+            build and names the file and position.
           </p>
         </div>
         <div>
@@ -168,6 +216,7 @@ export function BuildTime() {
           <p>
             Use the <Link to="/guide/build-time-macros">Vite 8 adapter</Link> for fixed examples.
             For code that arrives with a request, call Ferriki from Node.js or Rust on the server.
+            The guide also covers server rendering and where the stylesheets go.
           </p>
         </div>
       </MonoSpread>

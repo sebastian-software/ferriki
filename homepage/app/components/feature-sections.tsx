@@ -3,6 +3,8 @@ import { ArdoLink as Link } from "ardo/runtime";
 import {
   MonoActions,
   MonoApplications,
+  MonoAside,
+  MonoAsides,
   MonoChapter,
   MonoCredit,
   MonoProofs,
@@ -22,30 +24,47 @@ export function Themes() {
   return (
     <MonoChapter
       id="themes"
-      label="05 / Themes"
+      label="Themes"
+      bridge="The finished HTML still leaves one choice to the reader: light or dark."
       title="Change the ink. Keep the type."
       photo={{ ...palette, position: "right" }}
       tone="graphite"
-      lead="A reader switches to dark mode. With class-based output, the same tokens stay on the page. A different stylesheet supplies their colors. Try three themes on the same TypeScript function."
+      lead={
+        <>
+          <p>
+            A reader switches to dark mode. If every token carries a single color in an inline
+            style, that color was fixed the moment the HTML was written. Unless you rendered a light
+            and dark pair up front, the code block stays in the old theme while the page around it
+            changes.
+          </p>
+          <p>
+            With class-based output, Ferriki writes the tokens once with classes that name their
+            grammar scopes, and a stylesheet supplies the colors. Change the stylesheet and the same
+            markup takes on a new theme, without highlighting again. Try three themes on the same
+            TypeScript function.
+          </p>
+        </>
+      }
     >
       <ThemeSwitch />
-      <MonoSpread layout="balanced">
-        <div>
-          <h3>One fixed look</h3>
+      <MonoAsides>
+        <MonoAside label="One fixed look">
           <p>
             Inline styles put the color on each token. That makes a self-contained snippet easy to
-            paste into a page.
+            paste into any page, with no stylesheet to carry along. It is what{" "}
+            <code>codeToHtml</code> returns by default.
           </p>
-        </div>
-        <div>
-          <h3>Several looks, one block</h3>
+        </MonoAside>
+        <MonoAside
+          label="Several looks, one block"
+          links={<Link to="/guide/class-highlighting">See the stylesheet</Link>}
+        >
           <p>
             Use <code>codeToHtmlWithCss</code> to get token classes and theme rules. Switch a single
-            attribute to change the palette, or override just the strings with your own CSS.{" "}
-            <Link to="/guide/class-highlighting">See the stylesheet.</Link>
+            attribute to change the palette, or override just the strings with your own CSS.
           </p>
-        </div>
-      </MonoSpread>
+        </MonoAside>
+      </MonoAsides>
     </MonoChapter>
   );
 }
@@ -54,18 +73,34 @@ export function Code() {
   return (
     <MonoChapter
       id="code"
-      label="06 / Node.js and Rust"
+      label="Node.js and Rust"
+      bridge="So far the page has shown results. Here are the calls behind them."
       title="Two ways to print a line."
-      lead="If you use Shiki, you already know the shape of the Node.js calls. Create a highlighter, choose a theme and call codeToHtml. A Rust application can use the engine directly."
+      align="end"
+      lead={
+        <>
+          <p>
+            If you use Shiki, you already know the shape of the Node.js calls: create a highlighter,
+            choose a theme and call <code>codeToHtml</code>. For HTML output, moving an existing
+            script over is usually a change of import.
+          </p>
+          <p>
+            Behind the same calls, Ferriki runs a native addon instead of WebAssembly or translated
+            patterns, so there is no engine to choose and no browser build. The Node.js package
+            returns HTML; if your integration reads HAST or token arrays, that part needs another
+            path. A Rust application can skip Node.js and use the crate, which also returns tokens.
+          </p>
+        </>
+      }
     >
       <CodeCards rust={rustVersion} node={nodeVersion} />
       <MonoSpread layout="balanced">
         <div>
           <h3>From Node.js</h3>
           <p>
-            The npm package brings the native binary for Linux, Apple Silicon Macs and Windows. Keep
-            your themes, transformers and decorations as you move an existing publishing script
-            across.
+            The npm package brings the native binary for Linux, Apple Silicon Macs and Windows;
+            Intel Macs are not supported. Keep your themes, transformers and decorations as you move
+            an existing publishing script across.
           </p>
         </div>
         <div>
@@ -89,14 +124,23 @@ export function Compatibility() {
   return (
     <MonoChapter
       id="compatibility"
-      label="07 / Compatibility"
+      label="Compatibility"
+      bridge="Familiar calls only help if they return the same markup."
       title="Compare the output, byte by byte."
-      tone="sheet"
       photo={{ ...register, position: "left" }}
       lead={
         <>
-          On {agreement.of} repository files, Ferriki produced the same HTML as Shiki. That
-          comparison catches differences in markup even when two pages look identical.
+          <p>
+            A new highlighter can look right in a screenshot and still change your pages. A
+            different class, an extra span or a reordered attribute can break the CSS you wrote for
+            the old markup, or fail your snapshot tests.
+          </p>
+          <p>
+            So we compare markup, not pixels. On {agreement.of} repository files, Ferriki produced
+            the same HTML as Shiki, byte for byte. The comparison covers the HTML calls Ferriki
+            supports; the notes below say how the rest of Shiki’s behavior is checked, and what is
+            left out.
+          </p>
         </>
       }
     >
@@ -137,18 +181,25 @@ export function Coverage() {
   return (
     <MonoChapter
       id="coverage"
-      label="08 / Language support"
+      label="Language support"
+      bridge="Real files rarely stay in one language."
       title="One file, several languages."
       lead={
         <>
-          A Vue component can contain markup, CSS and JavaScript. Ferriki follows the language at
-          each position. The standard packages cover {grammarCount} grammars and {themeCount}{" "}
-          themes.
+          <p>
+            A Vue component contains markup, CSS and JavaScript. A Markdown file contains fenced
+            code in whatever language its author chose. Unless the highlighter follows each switch,
+            the embedded code comes out as plain text.
+          </p>
+          <p>
+            Ferriki follows the language at each position, as the grammar describes it, and loads
+            only the languages you request plus the grammars they depend on. The standard packages
+            cover {grammarCount} grammars and {themeCount} themes.
+          </p>
         </>
       }
     >
       <MonoTerms
-        className="fk-gap"
         columns={3}
         prose
         items={standardGroups.map((group) => ({
@@ -181,14 +232,21 @@ export function Family() {
   return (
     <MonoChapter
       id="pipeline"
-      label="09 / In production"
+      label="In production"
+      bridge="Every example so far was printed by the same engine."
       title="The page in your hands."
-      tone="sheet"
       photo={{ ...finished, position: "right" }}
       lead={
         <>
-          The examples on this page come from Ferriki. Open the guide to see the same engine at work
-          inside a documentation site. We maintain Ferriki at {WORKSHOP.name} in {WORKSHOP.place}.
+          <p>
+            Every highlighted example on this page came from Ferriki, and so did the code blocks in
+            this site’s guides. Ardo, the documentation framework that builds the site, uses Ferriki
+            for syntax highlighting and Ferromark for Markdown.
+          </p>
+          <p>
+            Ferriki itself runs on Ferroni, an Oniguruma-compatible regular expression engine
+            written in Rust. We maintain Ferriki at {WORKSHOP.name} in {WORKSHOP.place}.
+          </p>
         </>
       }
     >

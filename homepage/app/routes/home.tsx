@@ -2,10 +2,11 @@ import type { ArdoMetaFunction } from "ardo/runtime";
 
 import {
   MonoActions,
+  MonoInterlude,
   MonoProductPage,
   type MonoProductPageProps,
 } from "ferramenta-family/monografie";
-import { opening } from "ferramenta-family/photography/ferriki";
+import { motion, opening } from "ferramenta-family/photography/ferriki";
 import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
 
 import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
@@ -30,14 +31,23 @@ if (member === undefined) throw new Error("Ferriki is missing from the family re
 const tool = member;
 
 const installation = {
-  label: "10 / Installation",
+  label: "Installation",
+  bridge: "You have seen what Ferriki prints. Now set it up for your own code.",
   title: "Highlight your first block.",
+  align: "end",
   tone: "graphite",
   lead: (
-    <span id="start">
-      Choose where to run Ferriki. Use Node.js in a publishing script, Rust in your application or
-      Vite when you build a site.
-    </span>
+    <>
+      <p id="start">
+        Choose where to run Ferriki. Use Node.js in a publishing script or a CMS worker, Rust inside
+        your application, or Vite when you build a site.
+      </p>
+      <p>
+        Grammars and themes are not bundled. The first call downloads the ones it needs from a
+        release-pinned CDN, checks their SHA-256 digests and caches them on disk. For offline
+        builds, fill the cache ahead of time or point Ferriki at a mirror.
+      </p>
+    </>
   ),
   commands: [
     {
@@ -97,6 +107,7 @@ export default function HomePage() {
       }
     >
       <Explainer />
+      <MonoInterlude {...motion} />
       <Speed />
       <Prepared />
       <BuildTime />

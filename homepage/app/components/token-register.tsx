@@ -117,7 +117,7 @@ export function TokenRegister() {
   const [active, setActive] = useState<Position>(examples[3].at);
   const chosen = examples.find((example) => same(example.at, active))?.value ?? "";
   return (
-    <figure className="mono-wide fk-register fk-gap">
+    <figure className="mono-wide fk-register">
       <MonoSegmented
         label="Show a token"
         value={chosen}

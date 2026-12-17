@@ -69,7 +69,7 @@ function DiagnosticsList({ value }: { value: Diagnostics }) {
 export function DiagnosticsCards() {
   const { prepared } = samples;
   return (
-    <MonoWide className="fk-gap">
+    <MonoWide>
       <MonoCards layout="two">
         <MonoCard title="With prepared packages, the default" api="getRegexDiagnostics()">
           <DiagnosticsList value={prepared.prepared} />
@@ -95,7 +95,7 @@ export function DiagnosticsCards() {
 
 export function FirstUseTable() {
   return (
-    <MonoWide className="fk-gap">
+    <MonoWide>
       <table className="mono-table fk-first-use">
         <caption>
           First use in a fresh process: loading, setup and highlighting the {firstUseDocuments}{" "}
@@ -133,7 +133,7 @@ export function FirstUseTable() {
 export function MacroSheets() {
   const { macro } = samples;
   return (
-    <figure className="mono-wide fk-gap">
+    <figure className="mono-wide">
       <MonoCompare
         label="Vite example"
         before={{
@@ -174,7 +174,7 @@ export function ThemeSwitch() {
   const [strings, setStrings] = useState("theme");
   const { themes } = samples;
   return (
-    <figure className="mono-wide fk-themes fk-gap">
+    <figure className="mono-wide fk-themes">
       <div className="fk-controls">
         <MonoSegmented label="Theme" value={theme} options={themeOptions} onChange={setTheme} />
         <MonoSegmented
@@ -208,7 +208,7 @@ export function ThemeSwitch() {
 export function CodeCards({ rust, node }: { rust: string; node: string }) {
   const { code } = samples;
   return (
-    <MonoWide className="fk-code fk-gap">
+    <MonoWide className="fk-code">
       <MonoCards layout="two">
         <MonoCard title="Node.js package" api="npm install @ferriki/core">
           <Rendered html={code.node.html} />
