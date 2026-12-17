@@ -37,10 +37,17 @@ const installation = {
   align: "end",
   tone: "graphite",
   lead: (
-    <span id="start">
-      Choose where to run Ferriki. Use Node.js in a publishing script, Rust in your application or
-      Vite when you build a site.
-    </span>
+    <>
+      <p id="start">
+        Choose where to run Ferriki. Use Node.js in a publishing script or a CMS worker, Rust inside
+        your application, or Vite when you build a site.
+      </p>
+      <p>
+        Grammars and themes are not bundled. The first call downloads the ones it needs from a
+        release-pinned CDN, checks their SHA-256 digests and caches them on disk. For offline
+        builds, fill the cache ahead of time or point Ferriki at a mirror.
+      </p>
+    </>
   ),
   commands: [
     {

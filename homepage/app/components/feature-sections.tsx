@@ -29,14 +29,29 @@ export function Themes() {
       title="Change the ink. Keep the type."
       photo={{ ...palette, position: "right" }}
       tone="graphite"
-      lead="A reader switches to dark mode. With class-based output, the same tokens stay on the page. A different stylesheet supplies their colors. Try three themes on the same TypeScript function."
+      lead={
+        <>
+          <p>
+            A reader switches to dark mode. If every token carries one color in an inline style,
+            that color was fixed the moment the HTML was written, and the code block stays in the
+            old theme while the page around it changes.
+          </p>
+          <p>
+            With class-based output, Ferriki writes the tokens once with classes that name their
+            grammar scopes, and a stylesheet supplies the colors. Change the stylesheet and the same
+            markup takes on a new theme, without highlighting again. Try three themes on the same
+            TypeScript function.
+          </p>
+        </>
+      }
     >
       <ThemeSwitch />
       <MonoAsides>
         <MonoAside label="One fixed look">
           <p>
             Inline styles put the color on each token. That makes a self-contained snippet easy to
-            paste into a page.
+            paste into any page, with no stylesheet to carry along. It is what{" "}
+            <code>codeToHtml</code> returns by default.
           </p>
         </MonoAside>
         <MonoAside
@@ -61,16 +76,30 @@ export function Code() {
       bridge="So far the page has shown results. Here are the calls behind them."
       title="Two ways to print a line."
       align="end"
-      lead="If you use Shiki, you already know the shape of the Node.js calls. Create a highlighter, choose a theme and call codeToHtml. A Rust application can use the engine directly."
+      lead={
+        <>
+          <p>
+            If you use Shiki, you already know the shape of the Node.js calls: create a highlighter,
+            choose a theme and call <code>codeToHtml</code>. For HTML output, moving an existing
+            script over is usually a change of import.
+          </p>
+          <p>
+            Behind the same calls, Ferriki runs a native addon instead of WebAssembly or translated
+            patterns, so there is no engine to choose and no browser build. The Node.js package
+            returns HTML; if your integration reads HAST or token arrays, that part needs another
+            path. A Rust application can skip Node.js and use the crate, which also returns tokens.
+          </p>
+        </>
+      }
     >
       <CodeCards rust={rustVersion} node={nodeVersion} />
       <MonoSpread layout="balanced">
         <div>
           <h3>From Node.js</h3>
           <p>
-            The npm package brings the native binary for Linux, Apple Silicon Macs and Windows. Keep
-            your themes, transformers and decorations as you move an existing publishing script
-            across.
+            The npm package brings the native binary for Linux, Apple Silicon Macs and Windows;
+            Intel Macs are not supported. Keep your themes, transformers and decorations as you move
+            an existing publishing script across.
           </p>
         </div>
         <div>
@@ -100,8 +129,17 @@ export function Compatibility() {
       photo={{ ...register, position: "left" }}
       lead={
         <>
-          On {agreement.of} repository files, Ferriki produced the same HTML as Shiki. That
-          comparison catches differences in markup even when two pages look identical.
+          <p>
+            A new highlighter can look right in a screenshot and still change your pages. A
+            different class, an extra span or a reordered attribute can break the CSS you wrote for
+            the old markup, or fail your snapshot tests.
+          </p>
+          <p>
+            So we compare markup, not pixels. On {agreement.of} repository files, Ferriki produced
+            the same HTML as Shiki, byte for byte. The comparison covers the HTML calls Ferriki
+            supports; the notes below say how the rest of Shiki’s behavior is checked, and what is
+            left out.
+          </p>
         </>
       }
     >
@@ -147,9 +185,16 @@ export function Coverage() {
       title="One file, several languages."
       lead={
         <>
-          A Vue component can contain markup, CSS and JavaScript. Ferriki follows the language at
-          each position. The standard packages cover {grammarCount} grammars and {themeCount}{" "}
-          themes.
+          <p>
+            A Vue component contains markup, CSS and JavaScript. A Markdown file contains fenced
+            code in whatever language its author chose. Unless the highlighter follows each switch,
+            the embedded code comes out as plain text.
+          </p>
+          <p>
+            Ferriki follows the language at each position, as the grammar describes it, and loads
+            only the languages you request plus the grammars they depend on. The standard packages
+            cover {grammarCount} grammars and {themeCount} themes.
+          </p>
         </>
       }
     >
@@ -192,8 +237,15 @@ export function Family() {
       photo={{ ...finished, position: "right" }}
       lead={
         <>
-          The examples on this page come from Ferriki. Open the guide to see the same engine at work
-          inside a documentation site. We maintain Ferriki at {WORKSHOP.name} in {WORKSHOP.place}.
+          <p>
+            Every highlighted example on this page came from Ferriki, and so did the code blocks in
+            this site’s guides. Ardo, the documentation framework that builds the site, uses Ferriki
+            for syntax highlighting and Ferromark for Markdown.
+          </p>
+          <p>
+            Ferriki itself runs on Ferroni, an Oniguruma-compatible regular expression engine
+            written in Rust. We maintain Ferriki at {WORKSHOP.name} in {WORKSHOP.place}.
+          </p>
         </>
       }
     >
