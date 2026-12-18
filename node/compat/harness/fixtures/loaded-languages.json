@@ -87,7 +87,7 @@
         "vue-sfc-style-variable-injection"
       ]
     ],
-    "dynamic load theme and lang with md": [15]
+    "dynamic load theme and lang with md": [19]
   },
   "shiki/test/injections.test.ts": {
     "injections-side-effects angular-html": [

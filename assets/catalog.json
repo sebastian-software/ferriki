@@ -784,9 +784,14 @@
         "asset_file": "markdown.fkgram",
         "display_name": "Markdown",
         "aliases": [
-          "md"
+          "md",
+          "ffm",
+          "ferromark"
         ],
-        "embedded_langs": [],
+        "embedded_langs": [
+          "markdown-ffm-block",
+          "markdown-ffm-inline"
+        ],
         "embedded_langs_lazy": [
           "css",
           "html",
@@ -828,6 +833,33 @@
           "html-derivative"
         ],
         "inject_to": []
+      },
+      {
+        "id": "markdown-ffm-block",
+        "scope_name": "source.ferriki-markdown-ffm-block",
+        "asset_file": "markdown-ffm-block.fkgram",
+        "display_name": null,
+        "aliases": [],
+        "embedded_langs": [],
+        "embedded_langs_lazy": [
+          "yaml",
+          "toml"
+        ],
+        "inject_to": [
+          "text.html.markdown"
+        ]
+      },
+      {
+        "id": "markdown-ffm-inline",
+        "scope_name": "source.ferriki-markdown-ffm-inline",
+        "asset_file": "markdown-ffm-inline.fkgram",
+        "display_name": null,
+        "aliases": [],
+        "embedded_langs": [],
+        "embedded_langs_lazy": [],
+        "inject_to": [
+          "text.html.markdown"
+        ]
       },
       {
         "id": "markdown-vue",
@@ -2863,6 +2895,34 @@
         "size": 9205,
         "formatVersion": 3
       },
+      "languages/markdown-ffm-block.fkbc": {
+        "sha256": "4437d5830f1cd6f10356cb856c31e4a43c5a6966d4f716f029f3c0da03b26bf9",
+        "size": 27989,
+        "formatVersion": 50339843,
+        "decoded": {
+          "sha256": "9bb2d2c2c3aa0e3328ec11f456c7c01be2793b59b8b4b7ebc5ce4252ab550b48",
+          "size": 245831
+        }
+      },
+      "languages/markdown-ffm-block.fkgram": {
+        "sha256": "150fe08880bf1bed32a59a1a936c65764c2b6d1cffa8c8a58951afabc32d51a7",
+        "size": 2962,
+        "formatVersion": 3
+      },
+      "languages/markdown-ffm-inline.fkbc": {
+        "sha256": "87280086da6d6a8f3ed4716a2f6f13ca53b5421b54f0c76d381e90c6cff46a7a",
+        "size": 24640,
+        "formatVersion": 50339843,
+        "decoded": {
+          "sha256": "976b0f954775db4f9ccac0e783cf896d5017d2926a8e2a255b86f310eccb542b",
+          "size": 405819
+        }
+      },
+      "languages/markdown-ffm-inline.fkgram": {
+        "sha256": "122ba7080cecca051e6e1c5df7115fd643f58a30cdb103c89f19252d8e100885",
+        "size": 4376,
+        "formatVersion": 3
+      },
       "languages/markdown-vue.fkbc": {
         "sha256": "247e0179fb251433f5c86b5ca6ef072078c329ba995732c9d0925e4bdfadd66d",
         "size": 1495,
@@ -2887,8 +2947,8 @@
         }
       },
       "languages/markdown.fkgram": {
-        "sha256": "1e27280796533ce3f8d27c6ccbdeca0531dd261aa41b2dea271aecf3842a7da5",
-        "size": 61131,
+        "sha256": "afdc9e0342080e6a373a641090d9d4b5f8b0a369148737807e1baf6660a5b2d9",
+        "size": 61244,
         "formatVersion": 3
       },
       "languages/mdx.fkbc": {

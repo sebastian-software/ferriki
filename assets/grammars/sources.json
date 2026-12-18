@@ -1563,9 +1563,14 @@
       "scope_name": "text.html.markdown",
       "display_name": "Markdown",
       "aliases": [
-        "md"
+        "md",
+        "ffm",
+        "ferromark"
       ],
-      "embedded_langs": [],
+      "embedded_langs": [
+        "markdown-ffm-block",
+        "markdown-ffm-inline"
+      ],
       "embedded_langs_lazy": [
         "css",
         "html",
@@ -1617,7 +1622,52 @@
       "license_url": "https://raw.githubusercontent.com/microsoft/vscode/f0efecdc5acaa068eadb11403c4420e846c632ed/LICENSE.txt",
       "license_file": "assets/grammars/licenses/9480271317925265e806a9a196aaa33410a962fa9d4d1e248a4a5187bc8c9df9.txt",
       "upstream_sha256": "ff4c245072aa0628b298481de17a1c8026b1587410bbb8ab74f3c29cc0f19b9e",
-      "sha256": "86527b7c1d36d84067da61e0b66907019d2244a682b53e1a22f2aa899f3cb97b"
+      "sha256": "fa15c759858408ce7886bd607944020f91c709890874e2057ba45860fee59dbd"
+    },
+    {
+      "id": "markdown-ffm-block",
+      "grammar_file": "markdown-ffm-block.json",
+      "scope_name": "source.ferriki-markdown-ffm-block",
+      "display_name": null,
+      "aliases": [],
+      "embedded_langs": [],
+      "embedded_langs_lazy": [
+        "yaml",
+        "toml"
+      ],
+      "inject_to": [
+        "text.html.markdown"
+      ],
+      "role": "dependency",
+      "repository_id": "local",
+      "source": "assets/grammars/local/markdown-ffm-block.tmLanguage.json",
+      "upstream_path": "assets/grammars/local/markdown-ffm-block.tmLanguage.json",
+      "license": "MIT",
+      "license_url": "LICENSE-MIT",
+      "license_file": "assets/grammars/licenses/aaca9ba40a4864fb4394b2f0f936b2d0c5a9035f2ed27385c35e2c92d461b463.txt",
+      "upstream_sha256": "bb2d885fecebe048f21b91337f0e7114f8d0342dd7d2a82edd5f067a71ba145c",
+      "sha256": "e1805bc19fa0577e3377f37035ce561c1fe079027d844afda142d927b1e46932"
+    },
+    {
+      "id": "markdown-ffm-inline",
+      "grammar_file": "markdown-ffm-inline.json",
+      "scope_name": "source.ferriki-markdown-ffm-inline",
+      "display_name": null,
+      "aliases": [],
+      "embedded_langs": [],
+      "embedded_langs_lazy": [],
+      "inject_to": [
+        "text.html.markdown"
+      ],
+      "role": "dependency",
+      "repository_id": "local",
+      "source": "assets/grammars/local/markdown-ffm-inline.tmLanguage.json",
+      "upstream_path": "assets/grammars/local/markdown-ffm-inline.tmLanguage.json",
+      "license": "MIT",
+      "license_url": "LICENSE-MIT",
+      "license_file": "assets/grammars/licenses/aaca9ba40a4864fb4394b2f0f936b2d0c5a9035f2ed27385c35e2c92d461b463.txt",
+      "upstream_sha256": "39d7a0656aa04957af0b784023e87b8c90ffd91400d0d146a5155fbd342af700",
+      "sha256": "65688c62484c1efd1f5e29539aa5aa751c1421ffd5d33090665b8fa3588885ad"
     },
     {
       "id": "markdown-vue",

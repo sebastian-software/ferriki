@@ -1,0 +1,145 @@
+{
+  "scopeName": "source.ferriki-markdown-ffm-block",
+  "injectionSelector": "L:text.html.markdown - meta.paragraph - markup - meta.embedded - meta.tag - comment - string",
+  "patterns": [
+    {
+      "comment": "A longer rule at the start of a document must not open the upstream YAML block.",
+      "name": "meta.separator.markdown",
+      "match": "\\A-{4,}[ \\t]*$"
+    },
+    {
+      "comment": "Resume Markdown if the first line is prose. Keep simple keys visible without the optional TOML grammar.",
+      "begin": "\\A(\\+{3})[ \\t]*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.begin.frontmatter"
+        }
+      },
+      "end": "^(\\+{3})[ \\t]*$|^(?![ \\t]*(?:[^#\\s][^\\n]*=|\\[))",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.end.frontmatter"
+        }
+      },
+      "patterns": [
+        {
+          "begin": "^(?=[ \\t]*(?:[^#\\s][^\\n]*=|\\[))",
+          "while": "^(?!(?:\\+{3})[ \\t]*$)",
+          "contentName": "meta.embedded.block.frontmatter",
+          "patterns": [
+            {
+              "include": "source.toml"
+            },
+            {
+              "match": "^[ \\t]*([\\w.-]+)[ \\t]*(=)",
+              "captures": {
+                "1": {
+                  "name": "variable.other.key.frontmatter"
+                },
+                "2": {
+                  "name": "punctuation.separator.key-value.frontmatter"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "comment": "Resume Markdown if the first line is prose. Keep simple keys visible without the optional YAML grammar.",
+      "begin": "\\A(---)[ \\t]*$",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.begin.frontmatter"
+        }
+      },
+      "end": "^(---|\\.\\.\\.)[ \\t]*$|^(?![ \\t]*(?:[^#\\s][^\\n]*:|-[ \\t]+|[\\[{]))",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.end.frontmatter"
+        }
+      },
+      "patterns": [
+        {
+          "begin": "^(?=[ \\t]*(?:[^#\\s][^\\n]*:|-[ \\t]+|[\\[{]))",
+          "while": "^(?!(?:---|\\.\\.\\.)[ \\t]*$)",
+          "contentName": "meta.embedded.block.frontmatter",
+          "patterns": [
+            {
+              "include": "source.yaml"
+            },
+            {
+              "match": "^[ \\t]*([\\w.-]+)[ \\t]*(:)",
+              "captures": {
+                "1": {
+                  "name": "variable.other.key.frontmatter"
+                },
+                "2": {
+                  "name": "punctuation.separator.key-value.frontmatter"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "comment.line.double-slash.markdown",
+      "match": "^ {0,3}(//)(?![\\w.-]+\\.[\\w-]+(?:[/:?#]|\\s|$)).*$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.comment.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.math.block.markdown",
+      "begin": "^ {0,3}(\\$\\$)[ \\t]*$",
+      "end": "^ {0,3}(\\$\\$)[ \\t]*$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.math.markdown"
+        }
+      }
+    },
+    {
+      "name": "meta.footnote.definition.markdown",
+      "match": "^ {0,3}(\\[\\^)([^\\]\\s]+)(\\]:)[ \\t]*(.*)$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.footnote.markdown"
+        },
+        "2": {
+          "name": "constant.other.footnote.markdown"
+        },
+        "3": {
+          "name": "punctuation.definition.footnote.markdown"
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "comment": "Captions, quote attributions and description list bodies share a line prefix.",
+      "name": "markup.caption.markdown",
+      "match": "^ {0,3}(:)[ \\t]+(\\S.*)$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.caption.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

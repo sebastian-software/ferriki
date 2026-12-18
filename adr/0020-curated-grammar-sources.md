@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-12-08
+Last updated: 2026-12-19
 
 ## Context
 
@@ -41,6 +41,9 @@ language coverage.
 - Keep first-party TextMate sources in `assets/grammars/local/` under the MIT
   license. FCL and gettext share the ICU grammar. Local Mermaid injections
   supplement the Linguist grammar where Ferrigura supports additional syntax.
+  Markdown loads local block and inline injections for Ferromark Flavored
+  Markdown. The `ffm` and `ferromark` aliases share the existing `markdown`
+  registration and its optional embedded languages.
   The source lock pins each file by path and SHA-256. Raw, normalized and
   compiled objects follow the same publication process as external grammars.
 - Use `--locked-repositories` to change first-party files or select modules from
@@ -217,3 +220,5 @@ package and crate version updates.
 - 2026-12-08: Use the hash-pinned Open VSX distribution for both Styled
   Components grammars and carry forward Ferriki's multiline Styled JSX patch
   (#418).
+- 2026-12-19: Highlight Ferromark syntax in the standard Markdown grammar
+  and keep YAML and TOML embeddings lazy (#434).

@@ -331,6 +331,7 @@
   ],
   "lazy_grammars": [
     "markdown",
+    "markdown-ffm-block",
     "mdx",
     "vue",
     "svelte",
