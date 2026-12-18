@@ -88,8 +88,8 @@ for (const platform of platforms) {
   }
 }
 const wasmRatios = platforms.map((platform) => pair(platform.id, "shiki-wasm").ratio);
-/** "5.0–5.9×": how many times as long Shiki's WASM engine needed, across both machines. */
-export const shikiRange = `${Math.min(...wasmRatios).toFixed(1)}–${Math.max(...wasmRatios).toFixed(1)}×`;
+/** "4.96–5.90×": how many times as long Shiki's WASM engine needed, across both machines, as the chart shows them. */
+export const shikiRange = `${Math.min(...wasmRatios).toFixed(2)}–${Math.max(...wasmRatios).toFixed(2)}×`;
 
 /* ---------- First use and memory ---------- */
 

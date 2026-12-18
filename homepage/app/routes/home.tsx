@@ -6,13 +6,14 @@ import {
   MonoProductPage,
   type MonoProductPageProps,
 } from "ferramenta-family/monografie";
-import { motion, opening } from "ferramenta-family/photography/ferriki";
+import { banner, motion, opening } from "ferramenta-family/photography/ferriki";
 import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
 
 import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
-import { corpus } from "../components/homepage-data";
+import { agreement, corpus, shikiRange } from "../components/homepage-data";
 import { BuildTime, Explainer, Prepared, Speed } from "../components/story-sections";
-import { nodeVersion, releaseLine, rustVersion } from "../version";
+import { grammarCount } from "../data/grammar-catalog";
+import { nodeVersion, releaseLine, rustVersion, themeCount } from "../version";
 
 // oxlint-disable-next-line react/only-export-components -- Ardo reads route metadata.
 export const meta: ArdoMetaFunction = () => [
@@ -35,7 +36,6 @@ const installation = {
   bridge: "You have seen what Ferriki prints. Now set it up for your own code.",
   title: "Highlight your first block.",
   align: "end",
-  tone: "graphite",
   lead: (
     <>
       <p id="start">
@@ -77,6 +77,7 @@ export default function HomePage() {
       hero={{
         product: "ferriki",
         photo: opening,
+        banner,
         instrumentLabel: opening.alt,
         kicker: `${tool.what} · ${releaseLine} · Rust, Node.js and Vite`,
         title: displayName(tool),
@@ -89,6 +90,27 @@ export default function HomePage() {
             <a href="#evidence">Compare the timings&nbsp;↓</a>
           </>
         ),
+        figures: [
+          {
+            value: shikiRange,
+            label: `as long as Ferriki took Shiki’s WebAssembly engine for the same ${corpus.files} files, on Linux and macOS`,
+            href: "#evidence",
+          },
+          {
+            value: `${agreement.same} / ${agreement.of}`,
+            label: "repository files with HTML identical to Shiki’s, byte for byte",
+            href: "#compatibility",
+          },
+          {
+            value: grammarCount,
+            label: `grammars and ${themeCount} themes in the standard packages`,
+            href: "#coverage",
+          },
+        ],
+      }}
+      close={{
+        line: "Your editor’s colors, printed before the reader arrives.",
+        text: "One call in Node.js or Rust highlights the block. The guides cover class-based themes, the Vite adapter, migrating from Shiki and the language catalog.",
       }}
       guide="/guide/getting-started"
       install={installation}
