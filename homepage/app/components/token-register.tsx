@@ -136,9 +136,8 @@ export function TokenRegister() {
         </MonoSheet>
       </MonoFacing>
       <figcaption className="mono-caption">
-        Real output of @ferriki/core {samples.renderedWith["@ferriki/core"]}: the tokens its
-        transformers receive, each with its scope path and its color from {register.theme}. Point at
-        or tap a token, or choose one above.
+        These are the tokens Ferriki’s transformers receive, each with its scope path and its color
+        from {register.theme}. Point at or tap a token, or choose one above.
       </figcaption>
     </figure>
   );
