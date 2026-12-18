@@ -28,7 +28,7 @@ export function Themes() {
       bridge="The finished HTML still leaves one choice to the reader: light or dark."
       title="Change the ink. Keep the type."
       photo={{ ...palette, position: "right" }}
-      tone="graphite"
+      tone="steel"
       lead={
         <>
           <p>

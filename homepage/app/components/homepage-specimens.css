@@ -195,6 +195,3 @@
     transition: none !important;
   }
 }
-.fk-themes > .mono-caption {
-  color: var(--mono-paper);
-}

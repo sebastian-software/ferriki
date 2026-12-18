@@ -288,7 +288,19 @@ try {
   assert.equal(await sheets.locator("pre").textContent(), "export const answer = 42;");
   await comparison.getByRole("button", { name: "Both", exact: true }).click();
   assert.equal(await sheets.count(), 2);
-  const pictures = page.locator(".mono-photograph, .mono-interlude img");
+  // The opening banner carries the page's one h1; each figure below it leads to the chapter that proves it.
+  assert.equal(await page.locator(".mono-banner > img.mono-banner-photo").count(), 1);
+  assert.equal(await page.locator(".mono-banner .mono-banner-copy h1").count(), 1);
+  const figureTargets = await page
+    .locator(".mono-hero-after ul.mono-hero-figures a")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  assert.equal(figureTargets.length, 3);
+  assert.equal(new Set(figureTargets).size, figureTargets.length, "Hero figures repeat a chapter");
+  for (const target of figureTargets) {
+    assert.match(target, /^#[\w-]+$/);
+    assert.equal(await page.locator(target).count(), 1, `Hero figure ${target} has no chapter`);
+  }
+  const pictures = page.locator(".mono-banner-photo, .mono-photograph, .mono-interlude img");
   const sources = await pictures.evaluateAll(async (images) =>
     Promise.all(
       images.map(async (image) => {

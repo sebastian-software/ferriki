@@ -55,6 +55,7 @@ export default function Root() {
       product="ferriki"
       name="Ferriki"
       release={version}
+      start={{ href: "#install" }}
       links={links}
       repository="https://github.com/sebastian-software/ferriki"
       sections={sections}
