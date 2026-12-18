@@ -46,6 +46,10 @@ export default async function verify({ consumer, run }) {
 import * as ferriki from '@ferriki/core'
 import externalGrammar from './external.ferriki.json' with { type: 'json' }
 const { codeToHtml, codeToHtmlWithCss, createHighlighter, ferrikiVersion } = ferriki
+process.env.APP_TRACKING_STATE_DIR = process.cwd() + '/isolated-reporting'
+const reporting = await ferriki.createReporting({ offline: true })
+if ((await reporting.status()).collectOptIn || (await reporting.preview()).open.length)
+  throw new Error('an installed consumer must start without reporting')
 const removedOutputs = ['codeToHast', 'codeToTokens', 'codeToTokensBase', 'codeToTokensWithThemes', 'hastToHtml']
 for (const name of removedOutputs)
   if (name in ferriki)

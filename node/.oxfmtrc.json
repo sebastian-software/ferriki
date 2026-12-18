@@ -5,6 +5,7 @@
     "**/dist",
     "coverage",
     "pnpm-lock.yaml",
+    "ferriki/assets/app-tracking/**",
     "CHANGELOG.md",
     "benchmarks/curated/results/prism-investigation/fixtures/**",
     "benchmarks/curated/results/prism-investigation/quality.json",

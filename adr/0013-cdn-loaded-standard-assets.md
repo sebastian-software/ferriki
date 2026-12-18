@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-27
+Last updated: 2026-12-18
 
 ## Context
 
@@ -58,6 +58,16 @@ the same release-pinned sizes, hashes and cache, and never sends the issuer
 bearer to a mirror or the CDN. Public loading remains available during the
 migration; protected mode fails closed rather than falling back to it.
 
+- **Shared SDK.** The published app-tracking SDK owns signed authorization,
+  bounded transfer and verification for protected assets. Node stages its
+  published modules, worker and license notices unchanged for offline installs.
+  Public downloads retain Ferriki's transports because the SDK does not expose
+  `Retry-After`, configurable request labels or Rust platform trust selection.
+  Both paths use the same [optional reporting](../docs/reporting.md) boundary.
+  Only explicit sessions can record verified transfers, successful language
+  use and dependency registrations. Consent, state, background upload and
+  authenticated deletion belong to the SDK. Asset hosts never receive reporting
+  credentials or identity. The build token goes only to the protected issuer.
 - **Immutable objects.** Grammar objects use `<canonical-language-id>/<short-hash>`;
   themes use `themes/<theme-id>/<short-hash>`. SHA-256 covers every byte of the
   original source, normalized source, or compiled payload. The URL uses eight
@@ -120,7 +130,7 @@ migration; protected mode fails closed rather than falling back to it.
   `assets.ferriki.dev`, so the provider can change without changing clients.
 - **Caching and integrity.** Downloads are verified before decoding or caching.
   The local cache uses one file per digest and deduplicates across releases.
-  Size, digest, or format mismatches fail and are never cached. Node uses its
+  Size, digest, or format mismatches fail and are never cached. For public downloads, Node uses its
   built-in fetch; the optional Rust `remote` feature uses ureq/rustls and the
   platform trust store. Both transports allow at most three attempts inside a
   shared 60-second network deadline per asset. Transient connection/stream
@@ -177,6 +187,8 @@ migration; protected mode fails closed rather than falling back to it.
   themes. The dated 0.4 package-size measurements above remain historical evidence.
 
 ## History
+
+- 2026-12-18: Use app-tracking for signed downloads and optional reporting while retaining public retry and mirror behavior (#324).
 
 - 2026-11-27: Reuse SHA-256-verified payloads through a bounded one-shot handoff
   between planning/prefetch and immediate catalog decoding in the internal Node

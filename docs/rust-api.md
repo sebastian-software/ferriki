@@ -72,6 +72,12 @@ release-level integrity checks with provisioned offline assets, use
 `DirectoryAssetSource` or `EmbeddedAssetSource`; the verified-source details are
 below.
 
+## Optional reporting
+
+With the `remote` feature, `StandardAssetCatalogs::remote_with_reporting`
+accepts an explicit `Reporting` session. See [usage reports](reporting.md)
+for worker dispatch, counting units and settings.
+
 ## Local asset catalogs
 
 Use these constructors when the application supplies standard assets directly. The

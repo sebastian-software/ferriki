@@ -24,6 +24,8 @@ use crate::{AssetMetadata, AssetSource, Error, ErrorKind, Result};
 /// ([`Self::from_release_manifest`] / [`Self::from_source`]), or the optional
 /// release-pinned CDN (`StandardAssetCatalogs::remote` with the `remote` feature).
 pub struct StandardAssetCatalogs {
+    #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+    pub(crate) reporting: Option<crate::Reporting>,
     pub(crate) languages: LanguageAssetCatalog,
     pub(crate) themes: ThemeAssetCatalog,
 }
@@ -47,6 +49,8 @@ impl StandardAssetCatalogs {
     /// [`Self::from_release_manifest`] for digest-verified offline catalogs.
     pub fn load_from_root(root_dir: &Path) -> Result<Self> {
         Ok(Self {
+            #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+            reporting: None,
             languages: LanguageAssetCatalog::load_from_dir(&root_dir.join("languages"))?,
             themes: ThemeAssetCatalog::load_from_dir(&root_dir.join("themes"))?,
         })
@@ -64,6 +68,8 @@ impl StandardAssetCatalogs {
         theme_assets: impl IntoIterator<Item = (String, Cow<'static, [u8]>)>,
     ) -> Result<Self> {
         Ok(Self {
+            #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+            reporting: None,
             languages: LanguageAssetCatalog::from_embedded(
                 language_manifest,
                 language_assets.into_iter().collect(),
@@ -102,6 +108,21 @@ impl StandardAssetCatalogs {
     /// variables.
     #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
     pub fn remote(settings: RemoteAssets) -> Result<Self> {
+        Self::remote_inner(settings, None)
+    }
+
+    /// Attach an explicit reporting session. An offline catalog ignores online
+    /// sessions. A host can supply an offline session for local counting.
+    #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+    pub fn remote_with_reporting(
+        settings: RemoteAssets,
+        reporting: &crate::Reporting,
+    ) -> Result<Self> {
+        Self::remote_inner(settings, Some(reporting.clone()))
+    }
+
+    #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+    fn remote_inner(settings: RemoteAssets, reporting: Option<crate::Reporting>) -> Result<Self> {
         const LANGUAGES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/languages.fkindex"));
         const THEMES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/themes.fkindex"));
         const RELEASE: &str = include_str!(concat!(env!("OUT_DIR"), "/release-manifest.json"));
@@ -114,9 +135,15 @@ impl StandardAssetCatalogs {
         })?;
         let resolved = settings.resolve(&release, |key| std::env::var(key).ok())?;
         let cache_dir = resolved.cache_dir.clone();
-        let source = RemoteAssetSource::new(&release, resolved, true)?;
-        Self::from_verified_release_manifest(LANGUAGES, THEMES, &release, source)
-            .map(|catalogs| catalogs.with_decoded_cache(cache_dir))
+        let reporting = reporting.filter(|session| resolved.remote || session.offline);
+        let mut source = RemoteAssetSource::new(&release, resolved, true)?;
+        source.reporting = reporting.clone();
+        Self::from_verified_release_manifest(LANGUAGES, THEMES, &release, source).map(
+            |mut catalogs| {
+                catalogs.reporting = reporting;
+                catalogs.with_decoded_cache(cache_dir)
+            },
+        )
     }
 
     /// Creates lazy, verified catalogs backed by a crate-internal source that
@@ -199,6 +226,8 @@ impl StandardAssetCatalogs {
         }
         let metadata = Arc::new(metadata);
         Ok(Self {
+            #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+            reporting: None,
             languages: LanguageAssetCatalog::from_manifest(
                 languages,
                 AssetStore::Verified {

@@ -26,7 +26,9 @@ import {
   splitTokensAtDecorations,
 } from "../transformers.mjs";
 import { createAssetDownloader, normalizeAssetBaseUrl } from "./asset-download.mjs";
+import { observations } from "./reporting.mjs";
 import { alignThemeTokens, tokenStyle } from "./theme-tokens.mjs";
+export { createReporting } from "./reporting.mjs";
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const standardAssetRoot = join(packageDir, "assets", "standard");
@@ -111,7 +113,9 @@ export function createHighlighterCoreSync(options = {}) {
   const missingSidecarLanguages = new Set();
   const loadedThemes = new Set();
   const loadedStandardThemes = new Set();
-  let downloadStandardAssets = createAssetDownloader(native, assertActive);
+  const reporting = observations(options.reporting, assets.remote);
+  const customLanguages = new Set();
+  let downloadStandardAssets = createAssetDownloader(native, assertActive, reporting);
   const languageAliases = new Map(Object.entries(options.langAlias || {}));
   const pendingPrefetchLangCounts = new Map();
   const pendingPrefetchThemeCounts = new Map();
@@ -136,6 +140,22 @@ export function createHighlighterCoreSync(options = {}) {
     return language;
   }
 
+  // Both explicit loads and lazy cache resolution can register dependencies.
+  function loadStandardGrammar(language, lazy) {
+    const before = reporting ? new Set(native.getLoadedLanguages()) : undefined;
+    const scope = lazy
+      ? native.resolveGrammarScope(language)
+      : native.loadStandardGrammar(language);
+    if (before && scope) {
+      for (const id of native.getLoadedLanguages()) {
+        if (before.has(id)) continue;
+        const entry = standardLanguageEntry(id);
+        if (entry?.id === id && entry.scopeName !== scope) reporting.language(id, "dependency");
+      }
+    }
+    return scope;
+  }
+
   function loadLanguageSync(...inputs) {
     assertActive();
     for (const registration of resolveSyncRegistrations(inputs)) {
@@ -152,7 +172,7 @@ export function createHighlighterCoreSync(options = {}) {
       } else {
         assertActive();
         scope = callNativeOperation(`Ferriki could not load language \`${resolved}\``, () =>
-          native.loadStandardGrammar(resolved),
+          loadStandardGrammar(resolved, false),
         );
       }
       if (!scope)
@@ -162,6 +182,7 @@ export function createHighlighterCoreSync(options = {}) {
         );
       loadedLanguages.add(resolved);
       if (custom) {
+        customLanguages.add(resolved);
         for (const alias of registration.aliases || []) {
           if (!isStandardLanguageKey(alias)) {
             languageAliases.set(alias, resolved);
@@ -402,6 +423,8 @@ export function createHighlighterCoreSync(options = {}) {
     );
   }
 
+  let renderedLanguage;
+
   function prepareOptions(options) {
     assertActive();
     const validated = validateHighlightOptions(options);
@@ -410,6 +433,7 @@ export function createHighlighterCoreSync(options = {}) {
     if (rawLang && typeof rawLang !== "string") loadLanguageSync(rawLang);
     if (rawTheme && typeof rawTheme !== "string") loadThemeSync(rawTheme);
     const language = resolveAlias(registrationName(rawLang) || "text");
+    if (reporting) renderedLanguage = language;
     const requestedTheme =
       registrationName(rawTheme) || registrationName(selectDefaultTheme(validated));
     const theme = requestedTheme === "none" ? NONE_THEME_BACKING : requestedTheme;
@@ -427,7 +451,7 @@ export function createHighlighterCoreSync(options = {}) {
       ) {
         if (
           !callNativeOperation(`Ferriki could not load language \`${language}\``, () =>
-            native.resolveGrammarScope(language),
+            loadStandardGrammar(language, true),
           )
         )
           throw new ShikiError(
@@ -830,8 +854,27 @@ export function createHighlighterCoreSync(options = {}) {
     return eligible;
   }
 
+  // Count only completed public renders, including transformer and CSS paths.
+  function observeRender(render) {
+    if (!reporting) return render;
+    return (code, options) => {
+      const outerLanguage = renderedLanguage;
+      renderedLanguage = undefined;
+      try {
+        const result = render(code, options);
+        const id =
+          canonicalStandardLanguage(renderedLanguage) ??
+          languageCatalog.find((entry) => entry.scopeName === renderedLanguage)?.id;
+        if (id && !customLanguages.has(id)) reporting.language(id, "explicit");
+        return result;
+      } finally {
+        renderedLanguage = outerLanguage;
+      }
+    };
+  }
+
   const highlighter = {
-    codeToHtmlWithCss(code, options) {
+    codeToHtmlWithCss: observeRender((code, options) => {
       assertActive();
       options = withTransformerDefaults(options);
       const validated = validateHighlightOptions(options);
@@ -850,8 +893,8 @@ export function createHighlighterCoreSync(options = {}) {
         html: applyPostprocess(hastToHtml(tree), classOptions, code),
         css: classStylesByTree.get(tree) || "",
       };
-    },
-    codeToHtml(code, options) {
+    }),
+    codeToHtml: observeRender((code, options) => {
       assertActive();
       options = withTransformerDefaults(options);
       assertAnsiInput(code, options);
@@ -891,7 +934,7 @@ export function createHighlighterCoreSync(options = {}) {
         assertActive();
         return native.codeToHtml(code, prepared);
       });
-    },
+    }),
     getLoadedLanguages() {
       assertActive();
       const nativeLanguages = native.getLoadedLanguages();
@@ -920,6 +963,7 @@ export function createHighlighterCoreSync(options = {}) {
         disposed = true;
         disposedHighlighters.add(highlighter);
         loadedLanguages.clear();
+        customLanguages.clear();
         loadedStandardLanguages.clear();
         missingSidecarLanguages.clear();
         loadedThemes.clear();

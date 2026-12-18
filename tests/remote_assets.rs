@@ -268,3 +268,98 @@ fn content_addressed_checkout_loads_without_a_release_commit() {
     assert!(mirror.requests() > 0);
     let _ = std::fs::remove_dir_all(cache);
 }
+
+#[test]
+fn isolated_ci_reporting_keeps_offline_cache_use_separate_from_downloads() {
+    // Set process policy in a child so other tests never inherit the CI grant.
+    const CHILD: &str = "FERRIKI_TEST_REPORTING_ROOT";
+    let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
+        let root = temp_cache();
+        let mut directory = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            directory.mode(0o700);
+        }
+        directory.create(&root).unwrap();
+        directory.create(root.join("job")).unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "isolated_ci_reporting_keeps_offline_cache_use_separate_from_downloads",
+            ])
+            .env(CHILD, &root)
+            .env("APP_TRACKING_STATE_DIR", root.join("personal"))
+            .env("CI", "true")
+            .env("APP_TRACKING_CI", "telemetry-v1")
+            .env("FERRIKI_ASSETS_REMOTE", "0")
+            .env_remove("DO_NOT_TRACK")
+            .env_remove("APP_TRACKING_TELEMETRY")
+            .env_remove("FERRIKI_ASSETS_PROTECTED")
+            .status()
+            .unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+        assert!(status.success());
+        return;
+    };
+
+    let mirror = Mirror::start();
+    let cache = root.join("cache");
+    let session = ferriki::Reporting::for_ci(false, &root.join("job")).unwrap();
+    let catalogs = |remote| {
+        StandardAssetCatalogs::remote_with_reporting(
+            settings(&mirror, &cache).with_remote(Some(remote)),
+            &session,
+        )
+        .unwrap()
+    };
+    let rows = || {
+        serde_json::from_str::<serde_json::Value>(&session.preview().unwrap()).unwrap()["open"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(session.status().unwrap()["collect_opt_in"], false);
+    Highlighter::builder()
+        .with_assets(catalogs(true))
+        .load_languages(["json"])
+        .build()
+        .unwrap();
+    assert!(rows().is_empty());
+
+    session.enable_ci_after_consent().unwrap();
+    let before = mirror.requests();
+    Highlighter::builder()
+        .with_assets(catalogs(true))
+        .load_languages(["rust"])
+        .load_themes(["nord"])
+        .build()
+        .unwrap();
+    let downloads = mirror.requests() - before;
+    assert!(downloads >= 2);
+    let transfers = || {
+        rows()
+            .iter()
+            .filter(|row| row["metric"] == "resource.download")
+            .map(|row| row["count"].as_u64().unwrap() as usize)
+            .sum::<usize>()
+    };
+    assert_eq!(transfers(), downloads);
+    let mut cached = Highlighter::builder()
+        .with_assets(catalogs(false))
+        .build()
+        .unwrap();
+    cached.highlight("fn main() {}", "rust", "nord").unwrap();
+    assert_eq!(transfers(), downloads);
+    assert_eq!(mirror.requests(), before + downloads);
+    assert!(
+        rows()
+            .iter()
+            .any(|row| row["dimensions"]["source"] == "explicit"
+                && row["dimensions"]["language"] == "rust")
+    );
+    assert!(!session.flush_in_background().unwrap());
+    session.delete().unwrap();
+    assert_eq!(session.status().unwrap()["deletion_pending"], true);
+    assert!(rows().is_empty());
+}

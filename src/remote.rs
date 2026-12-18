@@ -128,6 +128,7 @@ impl RemoteAssets {
 
 /// Fetches, verifies and caches payloads named in a release manifest.
 pub(crate) struct RemoteAssetSource {
+    pub(crate) reporting: Option<crate::Reporting>,
     payloads: HashMap<AssetDigest, (String, u64)>,
     settings: ResolvedAssetSettings,
     storage_layout: Option<String>,
@@ -153,6 +154,10 @@ impl RemoteAssetSource {
                 (path.clone(), asset.size),
             );
         }
+        #[allow(
+            deprecated,
+            reason = "Keep the ring provider used by the remote feature and app-tracking"
+        )]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -166,6 +171,7 @@ impl RemoteAssetSource {
             .build()
             .new_agent();
         Ok(Self {
+            reporting: None,
             payloads,
             settings,
             storage_layout: release.storage_layout.clone(),
@@ -266,14 +272,15 @@ impl RemoteAssetSource {
         )?;
         let protected = protected_selected()?;
         let bytes = if protected {
-            let deadline = Instant::now() + DOWNLOAD_TIMEOUT;
-            let path = protected_path(&url)?;
             let token = std::env::var("FERRIKI_DOWNLOAD_TOKEN").map_err(|_| protected_error())?;
-            if token.is_empty() || token.contains(['\r', '\n']) {
-                return Err(protected_error());
-            }
-            let signed = self.authorize_protected(path, digest.as_str(), size, &token, deadline)?;
-            self.read_protected(&signed, size, deadline)?
+            read_protected(
+                "https://downloads.ferriki.dev/v1/downloads",
+                "https://protected-assets.ferriki.dev",
+                protected_path(&url)?,
+                digest.as_str(),
+                size,
+                &token,
+            )?
         } else {
             self.read_remote_until(&url, size, Instant::now() + DOWNLOAD_TIMEOUT)?
         };
@@ -289,94 +296,11 @@ impl RemoteAssetSource {
                 },
             )
         })?;
+        if let Some(reporting) = &self.reporting {
+            reporting.transfer(path);
+        }
         self.store(digest, verified.as_slice())?;
         Ok(verified)
-    }
-
-    fn authorize_protected(
-        &self,
-        path: &str,
-        digest: &str,
-        size: u64,
-        token: &str,
-        deadline: Instant,
-    ) -> Result<String> {
-        self.authorize_protected_at(
-            "https://downloads.ferriki.dev/v1/downloads",
-            path,
-            digest,
-            size,
-            token,
-            deadline,
-        )
-    }
-
-    fn authorize_protected_at(
-        &self,
-        issuer: &str,
-        path: &str,
-        digest: &str,
-        size: u64,
-        token: &str,
-        deadline: Instant,
-    ) -> Result<String> {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err(protected_error());
-        }
-        let body = serde_json::json!({ "path": path, "sha256": digest }).to_string();
-        let mut response = self
-            .agent
-            .post(issuer)
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Content-Type", "application/json")
-            .config()
-            .max_redirects(0)
-            .timeout_global(Some(remaining))
-            .build()
-            .send(body.as_bytes())
-            .map_err(|_| protected_error())?;
-        if response.status().as_u16() != 200 {
-            return Err(protected_error());
-        }
-        let mut data = Vec::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(8193)
-            .read_to_end(&mut data)
-            .map_err(|_| protected_error())?;
-        if data.len() > 8192 {
-            return Err(protected_error());
-        }
-        parse_issuer_response(&data, path, digest, size)
-    }
-
-    fn read_protected(&self, url: &str, size: u64, deadline: Instant) -> Result<Vec<u8>> {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err(protected_error());
-        }
-        let mut response = self
-            .agent
-            .get(url)
-            .config()
-            .max_redirects(0)
-            .timeout_global(Some(remaining))
-            .build()
-            .call()
-            .map_err(|_| protected_error())?;
-        if response.status().as_u16() != 200 {
-            return Err(protected_error());
-        }
-        let mut bytes = Vec::with_capacity(usize::try_from(size).unwrap_or(0));
-        response
-            .body_mut()
-            .as_reader()
-            .take(size.saturating_add(1))
-            .read_to_end(&mut bytes)
-            .map_err(|_| protected_error())?;
-        Ok(bytes)
     }
 
     fn read_remote_until(&self, url: &str, size: u64, deadline: Instant) -> Result<Vec<u8>> {
@@ -607,55 +531,33 @@ fn protected_path(url: &str) -> Result<&str> {
     }
 }
 
-fn parse_issuer_response(data: &[u8], path: &str, digest: &str, size: u64) -> Result<String> {
-    let value: serde_json::Value = serde_json::from_slice(data).map_err(|_| protected_error())?;
-    if value.get("bytes").and_then(serde_json::Value::as_u64) != Some(size)
-        || value.get("sha256").and_then(serde_json::Value::as_str) != Some(digest)
-    {
-        return Err(protected_error());
-    }
-    let url = value
-        .get("url")
-        .and_then(serde_json::Value::as_str)
-        .ok_or_else(protected_error)?;
-    validate_signed_url(url, path)?;
-    Ok(url.to_owned())
-}
+fn read_protected(
+    issuer: &str,
+    cdn: &str,
+    path: &str,
+    digest: &str,
+    size: u64,
+    token: &str,
+) -> Result<Vec<u8>> {
+    use app_tracking::client::{DownloadOptions, SignedResource, download_signed};
 
-fn validate_signed_url(url: &str, path: &str) -> Result<()> {
-    let rest = url
-        .strip_prefix("https://protected-assets.ferriki.dev")
-        .ok_or_else(protected_error)?;
-    let (actual_path, query) = rest.split_once('?').ok_or_else(protected_error)?;
-    if actual_path != path || query.contains('#') {
-        return Err(protected_error());
-    }
-    let mut token = false;
-    let mut expires = false;
-    for field in query.split('&') {
-        let (key, value) = field.split_once('=').ok_or_else(protected_error)?;
-        match key {
-            "token"
-                if !token
-                    && !value.is_empty()
-                    && value
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') =>
-            {
-                token = true
-            }
-            "expires"
-                if !expires && !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) =>
-            {
-                expires = true
-            }
-            _ => return Err(protected_error()),
-        }
-    }
-    if !token || !expires {
-        return Err(protected_error());
-    }
-    Ok(())
+    let resource = SignedResource::new("asset", issuer, cdn, path, Some(size), digest)
+        .map_err(|_| protected_error())?;
+    let options = DownloadOptions {
+        timeout: DOWNLOAD_TIMEOUT,
+        max_bytes: size,
+        ..Default::default()
+    };
+    let mut artifact =
+        download_signed(&resource, token, &options).map_err(|_| protected_error())?;
+    let mut bytes = Vec::new();
+    artifact
+        .reader()
+        .map_err(|_| protected_error())?
+        .take(size.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| protected_error())?;
+    Ok(bytes)
 }
 
 struct DownloadFailure {

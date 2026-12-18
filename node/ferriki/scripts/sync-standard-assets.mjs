@@ -32,6 +32,16 @@ if (!(await existsDir(sourceDir))) {
   process.exit(0);
 }
 
+// Ferramenta installs the archive offline in an empty npm cache. Stage the
+// published SDK unchanged, including the sibling worker it resolves at runtime.
+const sdkDist = dirname(fileURLToPath(import.meta.resolve("@sebastian-software/app-tracking")));
+const sdkDir = join(pkgDir, "assets", "app-tracking");
+await mkdir(sdkDir, { recursive: true });
+for (const name of ["index.mjs", "index.cjs", "worker.cjs"])
+  await copyFile(join(sdkDist, name), join(sdkDir, name));
+for (const name of ["LICENSE-APACHE", "LICENSE-MIT", "THIRD_PARTY_NOTICES.md"])
+  await copyFile(join(sdkDist, "..", name), join(sdkDir, name));
+
 await rm(destDir, { recursive: true, force: true });
 for (const file of PACKAGED_FILES) {
   await mkdir(dirname(join(destDir, file)), { recursive: true });

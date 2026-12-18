@@ -1,6 +1,6 @@
 # Standard asset loading in Node
 
-Ferriki's Node package uses Node's built-in `fetch` to load the release-pinned
+For public assets, Ferriki's Node package uses Node's built-in `fetch` to load the release-pinned
 grammar and theme payloads. Node 22.13 is the package floor and includes the
 global fetch API. The native planner resolves aliases and embedded grammars
 from the packaged manifests, checks the digest-addressed cache, and returns
@@ -31,6 +31,11 @@ verified cache hit or an offline load needs no token. A cache miss in protected
 mode requires a token and the default asset origin; a custom mirror is rejected
 and never receives the token. Without protected mode, existing public CDN and
 custom-mirror behavior is unchanged.
+
+The published app-tracking SDK handles signed transfers. It requires a
+64-character lowercase hexadecimal build token. Its HTTP client uses a
+separate connection from [optional reporting](reporting.md). The public
+fetch and platform trust settings above apply to public downloads only.
 
 The issuer receives the canonical asset path and release-pinned SHA-256. The
 client accepts only a signed HTTPS URL for that same path and the expected size

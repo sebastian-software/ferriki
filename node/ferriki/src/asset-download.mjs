@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream, constants as fsConstants, readFileSync } from "node:fs";
-import { mkdir, open, rename, rm } from "node:fs/promises";
+import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { protectedSelected, protectedUrl } from "./protected-assets.mjs";
+import { protectedDownload, protectedSelected } from "./protected-assets.mjs";
 
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const DOWNLOAD_ATTEMPTS = 3;
@@ -33,7 +33,7 @@ const IPV4_LOOPBACK =
 const inFlight = new Map();
 
 /** Plans native manifest assets, then downloads cache misses with Node fetch. */
-export function createAssetDownloader(native, assertActive) {
+export function createAssetDownloader(native, assertActive, reporting) {
   return async (languages, themes, options = {}) => {
     assertActive?.();
     let plan;
@@ -51,7 +51,7 @@ export function createAssetDownloader(native, assertActive) {
           const cacheDir = native.assetCacheDir();
           if (typeof cacheDir !== "string" || !cacheDir)
             throw new Error("Native asset planner did not provide a cache directory.");
-          await downloadAssets(langPlan, cacheDir);
+          await downloadAssets(langPlan, cacheDir, {}, reporting);
           assertActive?.();
         }
         if (options.onLanguagesReady) options.onLanguagesReady();
@@ -67,7 +67,7 @@ export function createAssetDownloader(native, assertActive) {
       throw new Error("Native asset planner did not provide a cache directory.");
     let result;
     try {
-      result = await downloadAssets(plan, cacheDir, options);
+      result = await downloadAssets(plan, cacheDir, options, reporting);
     } catch (error) {
       assertActive?.();
       throw error;
@@ -77,7 +77,7 @@ export function createAssetDownloader(native, assertActive) {
   };
 }
 
-function downloadAssets(plan, cacheDir, options = {}) {
+function downloadAssets(plan, cacheDir, options, reporting) {
   return new Promise((resolve, reject) => {
     let next = 0;
     let activeLanguageDownloads = 0;
@@ -147,7 +147,7 @@ function downloadAssets(plan, cacheDir, options = {}) {
         if (languageAsset) activeLanguageDownloads += 1;
         let lease;
         try {
-          lease = acquireDownload(asset, cacheDir);
+          lease = acquireDownload(asset, cacheDir, reporting);
           activeLeases.add(lease);
           await lease.promise;
         } catch (error) {
@@ -214,7 +214,7 @@ function isRequiredLanguagePath(path) {
   return isLanguagePath(path) && !optionalBytecodeLanguageId(path);
 }
 
-function acquireDownload(asset, cacheDir) {
+function acquireDownload(asset, cacheDir, reporting) {
   validatePlanAsset(asset);
   const target = resolve(cacheDir, asset.digest);
   const key = `${target}:${protectedSelected() ? "protected" : "public"}`;
@@ -222,9 +222,11 @@ function acquireDownload(asset, cacheDir) {
   if (!entry) {
     const controller = new AbortController();
     entry = { controller, promise: null, waiters: 0, tempCleanup: undefined };
-    entry.promise = downloadAsset(asset, target, controller.signal, entry).finally(() => {
-      if (inFlight.get(key) === entry) inFlight.delete(key);
-    });
+    entry.promise = downloadAsset(asset, target, controller.signal, entry, reporting).finally(
+      () => {
+        if (inFlight.get(key) === entry) inFlight.delete(key);
+      },
+    );
     inFlight.set(key, entry);
   }
   entry.waiters += 1;
@@ -380,13 +382,30 @@ function validatePlanAsset(asset) {
     throw new Error("Native asset planner returned an invalid payload descriptor.");
 }
 
-async function downloadAsset(asset, target, cancelSignal, entry) {
+async function downloadAsset(asset, target, cancelSignal, entry, reporting) {
   const signal = AbortSignal.any([cancelSignal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
-  const isProtected = protectedSelected();
-  const url = isProtected ? await protectedUrl(asset, signal) : asset.url;
+  if (protectedSelected()) {
+    const artifact = await protectedDownload(asset, signal);
+    const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
+    try {
+      signal.throwIfAborted();
+      reporting?.transfer(asset.path);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(artifact.path, temporary, fsConstants.COPYFILE_EXCL);
+      try {
+        signal.throwIfAborted();
+        await publishTemporaryAsset(temporary, target, asset);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    } finally {
+      await artifact.close();
+    }
+    return;
+  }
   for (let attempt = 0; ; attempt++) {
     try {
-      return await downloadAttempt(asset, target, signal, url, isProtected, entry);
+      return await downloadAttempt(asset, target, signal, entry, reporting);
     } catch (error) {
       if (signal.aborted || attempt + 1 >= DOWNLOAD_ATTEMPTS) throw error;
       const wait = retryDelay(error, attempt);
@@ -432,7 +451,7 @@ function isTransientNetworkError(error) {
   );
 }
 
-async function downloadAttempt(asset, target, signal, url, isProtected, entry) {
+async function downloadAttempt(asset, target, signal, entry, reporting) {
   const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
   let resolveTempCleanup;
   let tempOpened = false;
@@ -448,7 +467,7 @@ async function downloadAttempt(asset, target, signal, url, isProtected, entry) {
   };
   try {
     await mkdir(dirname(target), { recursive: true });
-    const response = await fetch(url, {
+    const response = await fetch(asset.url, {
       headers: { "user-agent": USER_AGENT },
       redirect: "error",
       signal,
@@ -517,10 +536,8 @@ async function downloadAttempt(asset, target, signal, url, isProtected, entry) {
         `${asset.url} did not match its release-pinned SHA-256 and size; it was not cached.`,
       );
 
+    reporting?.transfer(asset.path);
     await publishTemporaryAsset(temporary, target, asset);
-  } catch (error) {
-    if (isProtected) throw new Error("Protected asset download failed.");
-    throw error;
   } finally {
     if (onAbort) signal.removeEventListener("abort", onAbort);
     if (abortCleanup) await abortCleanup;
