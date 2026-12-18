@@ -138,6 +138,14 @@ const cases = [
 const yaml = "---\ntitle: Hello\n---\n# Content";
 const toml = '+++\ntitle = "Hello"\n+++\n# Content';
 try {
+  assert.deepEqual(highlighter.getLoadedLanguages().sort(), [
+    "ferromark",
+    "ffm",
+    "markdown",
+    "markdown-ffm-block",
+    "markdown-ffm-inline",
+    "md",
+  ]);
   for (const lang of ["md", "ffm", "ferromark"])
     assert.equal(
       highlighter.codeToHtml(sample, { lang, theme }),
