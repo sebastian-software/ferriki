@@ -64,10 +64,14 @@ test("Markdown keeps optional language packages lazy and reuses registered Rust"
   let reference;
   try {
     assert.ok(!highlighter.getLoadedLanguages().includes("rust"));
-    assert.equal(highlighter.getRegexDiagnostics().preparedArchives, 1);
+    for (const language of ["yaml", "toml"])
+      assert(!highlighter.getLoadedLanguages().includes(language));
+    // Markdown and its two first-party injections share the same lifetime.
+    const markdownArchives = 3;
+    assert.equal(highlighter.getRegexDiagnostics().preparedArchives, markdownArchives);
     await highlighter.loadLanguage("rust");
     assert.ok(highlighter.getLoadedLanguages().includes("rust"));
-    assert.equal(highlighter.getRegexDiagnostics().preparedArchives, 2);
+    assert.equal(highlighter.getRegexDiagnostics().preparedArchives, markdownArchives + 1);
     const code = '```rust\nfn main() { let message = "hello"; }\n```';
     const options = { lang: "markdown", theme: "nord" };
     reference = await createHighlighter({

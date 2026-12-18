@@ -28,6 +28,7 @@ for (const script of [
   "./scripts/check-ferriki-grammars.mjs",
   "./scripts/check-ferriki-frontend.mjs",
   "./scripts/check-ferriki-fcl.mjs",
+  "./scripts/check-ferriki-markdown.mjs",
   "./scripts/check-mermaid-local.mjs",
   "./scripts/check-mermaid-local-catalog.mjs",
   "./scripts/check-ferriki-po.mjs",

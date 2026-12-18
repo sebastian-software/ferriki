@@ -1,0 +1,198 @@
+{
+  "scopeName": "source.ferriki-markdown-ffm-inline",
+  "injectionSelector": "L:text.html.markdown (meta.paragraph | markup.heading | markup.table | markup.caption | meta.footnote.definition) - markup.fenced_code - markup.raw - markup.inline.raw - markup.math - meta.embedded - meta.link - meta.image - meta.tag - meta.attributes - comment - string",
+  "patterns": [
+    {
+      "comment": "When HTML is lazy, protect quoted tag attributes from inline delimiters.",
+      "match": "(?<=<)[a-zA-Z][\\w:-]*(?:[ \\t]+[\\w:-]+(?:=(?:\"[^\"]*\"|'[^']*'|[^\\s>]+))?)+[ \\t]*/?>",
+      "name": "meta.tag.inline.markdown"
+    },
+    {
+      "name": "markup.task.markdown",
+      "match": "\\G(?<=[*+.)-][ \\t])\\[[ xX]\\](?=\\s|$)"
+    },
+    {
+      "name": "keyword.control.callout.markdown",
+      "match": "(?i)\\G(?<=> |>)\\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\](?=\\s|$)"
+    },
+    {
+      "name": "meta.footnote.inline.markdown",
+      "match": "(?<!\\\\)(\\^\\[)((?:[^\\[\\]\\\\]|\\\\.|\\[[^\\[\\]]*\\])+)(\\])",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.footnote.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.definition.footnote.markdown"
+        }
+      }
+    },
+    {
+      "name": "meta.footnote.reference.markdown",
+      "match": "(?<!\\\\)(\\[\\^)([^\\]\\s]+)(\\])(?![\\[(])",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.footnote.markdown"
+        },
+        "2": {
+          "name": "constant.other.footnote.markdown"
+        },
+        "3": {
+          "name": "punctuation.definition.footnote.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.highlight.markdown",
+      "match": "(?<![=\\\\])(?!(?<=\\w)==[\\p{P}\\p{S}])(==)(?![=\\s])((?:`[^`]*`|[^`=\\\\]|\\\\.|=(?!=))+?)(?<!\\s)(?!(?<=[\\p{P}\\p{S}])==\\w)(==)(?!=)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.highlight.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.definition.highlight.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.inserted.markdown",
+      "match": "(?<![+\\\\])(?!(?<=\\w)\\+\\+[\\p{P}\\p{S}])(\\+\\+)(?![+\\s])((?:`[^`]*`|[^`+\\\\]|\\\\.|\\+(?!\\+))+?)(?<!\\s)(?!(?<=[\\p{P}\\p{S}])\\+\\+\\w)(\\+\\+)(?!\\+)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.inserted.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.definition.inserted.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.superscript.markdown",
+      "match": "(?<![\\\\^])\\^(?!\\[)[^\\s^]+\\^(?!\\^)"
+    },
+    {
+      "comment": "Reserve single tildes for GFM strike except for intraword numeric subscripts.",
+      "name": "markup.subscript.markdown",
+      "match": "(?<=\\p{L})~[0-9]+~(?=\\p{L})"
+    },
+    {
+      "name": "markup.strikethrough.markdown",
+      "match": "(?<![\\\\~])(~)(?!\\s)([^~\\n]+)(?<!\\s)(~)(?!~)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.strikethrough.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.definition.strikethrough.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.math.inline.markdown",
+      "match": "(?<![\\\\$])(\\$\\$)(?!\\$)(?:[^$\\\\]|\\\\.)+(\\$\\$)(?!\\$)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.math.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.math.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.math.inline.markdown",
+      "match": "(?<![\\\\$])(\\$)(?![\\s$])(?:[^$\\\\]|\\\\.)+(?<!\\s)(\\$)(?![$0-9])",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.math.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.math.markdown"
+        }
+      }
+    },
+    {
+      "name": "markup.quote.guillemet.markdown",
+      "match": "(?<![\\\\<])<<(?![\\s<])[^<>]+(?<!\\s)>>(?!>)"
+    },
+    {
+      "name": "markup.underline.link.autolink.markdown",
+      "match": "(?i)(?<![\\w/\\\\])(?:https?://|ftp://|www\\.)[\\w.-]+(?::\\d+)?(?:[/?#][^\\s<>\\[\\]]*)?(?<![.,:;!?')])"
+    },
+    {
+      "name": "meta.span.markdown",
+      "match": "(?<![!\\\\])\\[([^\\[\\]]+)\\](?=\\{(?:[#.]|[\\w-]+=)[^{}\\n]{1,511}\\})",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "text.html.markdown#inline"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "meta.attributes.markdown",
+      "begin": "(?<=[\\])\\s])(\\{)(?=(?:[#.]|[\\w-]+=)[^{}\\n]{1,511}\\})",
+      "end": "(\\})",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.attributes.markdown"
+        }
+      },
+      "patterns": [
+        {
+          "match": "#[\\w-]+",
+          "name": "entity.other.attribute-name.id.markdown"
+        },
+        {
+          "match": "\\.[\\w-]+",
+          "name": "entity.other.attribute-name.class.markdown"
+        },
+        {
+          "match": "([\\w-]+)(=)(\"[^\"]*\"|'[^']*'|[^\\s}]+)",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.markdown"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.markdown"
+            },
+            "3": {
+              "name": "string.other.attribute-value.markdown"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
