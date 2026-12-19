@@ -9,6 +9,7 @@ import { Client, hostedReportingClient } from "../ferriki/assets/app-tracking/in
 import { createHighlighter, createReporting } from "../ferriki/index.mjs";
 import { createAssetDownloader } from "../ferriki/src/asset-download.mjs";
 import { observations, reportingSession } from "../ferriki/src/reporting.mjs";
+import { assetMirror } from "./fixtures/asset-mirror.mjs";
 
 import "./test-asset-env.mjs";
 
@@ -115,22 +116,18 @@ test("shared retry records one verified transfer, digest errors and cache hits r
   const { root, sdk, reporting } = await fixture(t);
   await sdk.setOptIn(true);
   const digest = createHash("sha256").update("ok").digest("hex");
-  const asset = {
-    url: "https://mirror.example/test",
-    path: "languages/test.fkgram",
-    digest,
-    size: 2,
-  };
-  let plan = [asset];
   let attempts = 0;
-  t.mock.method(globalThis, "fetch", async (url, init) => {
-    assert.equal(url, asset.url);
-    assert.deepEqual(Object.keys(init.headers), ["user-agent"]);
+  const mirror = await assetMirror(t, (request, response) => {
+    assert.equal(request.url, "/test");
+    assert.match(request.headers["user-agent"], /^ferriki\/.* \(node\)$/);
+    assert.equal(request.headers.authorization, undefined);
+    assert.equal(request.headers.cookie, undefined);
     attempts++;
-    if (attempts === 1) return new Response("no");
-    if (attempts === 2) return new Response(null, { status: 503 });
-    return new Response("ok");
+    if (attempts === 1) response.end("no");
+    else if (attempts === 2) response.writeHead(503).end();
+    else response.end("ok");
   });
+  let plan = [{ url: `${mirror}/test`, path: "languages/test.fkgram", digest, size: 2 }];
   const download = createAssetDownloader(
     { planAssets: async () => plan, assetCacheDir: () => join(root, "assets") },
     undefined,
@@ -171,17 +168,18 @@ test(
   { timeout: 15000 },
   async (t) => {
     const { root } = await fixture(t);
-    const { createServer } = await import("node:http");
     const { setTimeout: delay } = await import("node:timers/promises");
     let batch;
     let authorization;
     let deleted = false;
-    const server = createServer(async (req, res) => {
+    const submitted = Promise.withResolvers();
+    const removed = Promise.withResolvers();
+    const origin = await assetMirror(t, async (req, res) => {
       res.setHeader("cache-control", "no-store");
       if (req.method === "DELETE") {
         assert.ok(authorization && req.headers.authorization === authorization);
         deleted = true;
-        res.writeHead(204).end();
+        res.writeHead(204).end(removed.resolve);
         return;
       }
       assert.equal(req.url, "/v1/event-batches");
@@ -196,12 +194,11 @@ test(
           batch_id: batch.batch_id,
           payload_sha256: createHash("sha256").update(raw).digest("hex"),
         }),
+        submitted.resolve,
       );
     });
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    t.after(() => server.close());
     const client = new Client({
-      origin: `http://127.0.0.1:${server.address().port}`,
+      origin,
       stateRoot: join(root, "synthetic"),
       tool: "ferriki",
       version: "1.0.0",
@@ -225,6 +222,8 @@ test(
     observer.language("rust", "explicit");
     observer.language("rust", "dependency");
     assert.equal(await session.flushInBackground(), true);
+    // Do not compete for the state lock while the detached worker starts.
+    await submitted.promise;
     await waitForAcknowledgement("queuedBatches");
     assert.equal((await session.status()).queuedBatches, 0);
     assert.equal(batch.tool_id, "ferriki");
@@ -236,6 +235,7 @@ test(
     await session.delete();
     assert.equal((await session.status()).deletionPending, true);
     assert.equal(await session.flushInBackground(), true);
+    await removed.promise;
     await waitForAcknowledgement("deletionPending");
     assert.equal(deleted, true);
     assert.equal((await session.status()).deletionPending, false);

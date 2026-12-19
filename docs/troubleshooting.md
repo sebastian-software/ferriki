@@ -123,7 +123,7 @@ loadLanguage or loadTheme first`**: a synchronous path met a language or theme
 - **`… remote assets are turned off`**: `remote: false` or
   `FERRIKI_ASSETS_REMOTE=0` is set and the cache lacks the payload.
 
-Node fetch uses Node's TLS configuration. For a corporate certificate
+The SDK uses Node's TLS configuration. For a corporate certificate
 authority, set `NODE_EXTRA_CA_CERTS` before starting Node, or enable system CA
 loading on a Node version that supports it; see [asset loading](asset-loading.md).
 

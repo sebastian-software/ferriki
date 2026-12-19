@@ -18,6 +18,7 @@ import {
   normalizeAssetBaseUrl,
   publishTemporaryAsset,
 } from "../ferriki/src/asset-download.mjs";
+import { assetMirror } from "./fixtures/asset-mirror.mjs";
 
 const run = promisify(execFile);
 const grammarCli = fileURLToPath(new URL("../ferriki/grammar.mjs", import.meta.url));
@@ -27,14 +28,8 @@ const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
 test("asset downloader and facade URL validator accept only safe https or loopback http URLs", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ferriki-url-validation-"));
-  const previousFetch = globalThis.fetch;
   const previousProtected = process.env.FERRIKI_ASSETS_PROTECTED;
   delete process.env.FERRIKI_ASSETS_PROTECTED;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    calls.push({ url, options });
-    return new Response(body);
-  };
   try {
     for (const badUrl of [
       "http://example.com/rust/Big46r2A",
@@ -81,8 +76,6 @@ test("asset downloader and facade URL validator accept only safe https or loopba
         `expected invalid asset URL to be rejected: ${badUrl}`,
       );
     }
-    assert.deepEqual(calls, [], "rejected URLs must never reach fetch");
-
     for (const validUrl of [
       "https://assets.ferriki.dev/themes/nord/DVzhgQds",
       "HTTPS://mirror.example/assets",
@@ -98,19 +91,6 @@ test("asset downloader and facade URL validator accept only safe https or loopba
       "http://[0:0:0:0:0:0:0:1]:8080/assets",
     ]) {
       assert.equal(isValidAssetUrl(validUrl), true, `expected valid asset URL: ${validUrl}`);
-      calls.length = 0;
-      const targetDir = join(dir, createHash("sha256").update(validUrl).digest("hex").slice(0, 8));
-      const native = {
-        planAssets: async () => [
-          { path: "themes/nord.fktheme", url: validUrl, digest, size: body.length },
-        ],
-        assetCacheDir: () => targetDir,
-      };
-      await createAssetDownloader(native)([], []);
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].url, validUrl);
-      assert.equal(calls[0].options.redirect, "error");
-      assert.deepEqual(await readFile(join(targetDir, digest)), body);
     }
     assert.equal(
       normalizeAssetBaseUrl("HTTPS://mirror.example/assets"),
@@ -125,45 +105,79 @@ test("asset downloader and facade URL validator accept only safe https or loopba
       "https://mirror.example./assets",
     );
   } finally {
-    globalThis.fetch = previousFetch;
     if (previousProtected === undefined) delete process.env.FERRIKI_ASSETS_PROTECTED;
     else process.env.FERRIKI_ASSETS_PROTECTED = previousProtected;
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("public asset downloads refuse HTTP redirects without retrying", async () => {
+test("public asset downloads refuse HTTP redirects without retrying", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "ferriki-redirect-refusal-"));
-  const previousFetch = globalThis.fetch;
   const previousProtected = process.env.FERRIKI_ASSETS_PROTECTED;
   delete process.env.FERRIKI_ASSETS_PROTECTED;
   const calls = [];
-  const redirectError = new TypeError("fetch failed", {
-    cause: new Error("unexpected redirect"),
+  const mirror = await assetMirror(t, (request, response) => {
+    calls.push(request.url);
+    response.writeHead(302, { location: "/other" }).end();
   });
-  globalThis.fetch = async (url, options) => {
-    calls.push({ url, options });
-    throw redirectError;
-  };
   try {
-    const assetUrl = "https://assets.ferriki.dev/themes/nord/DVzhgQds";
+    const assetUrl = `${mirror.replace("127.0.0.1", "localhost")}/themes/nord/DVzhgQds`;
     const native = {
       planAssets: async () => [
         { path: "themes/nord.fktheme", url: assetUrl, digest, size: body.length },
       ],
       assetCacheDir: () => dir,
     };
-    await assert.rejects(createAssetDownloader(native)([], []), (error) => error === redirectError);
-    assert.equal(calls.length, 1, "redirects must not be retried");
-    assert.equal(calls[0].options.redirect, "error", "public fetch must pass redirect: error");
+    await assert.rejects(createAssetDownloader(native)([], []), /HTTP 302/);
+    assert.deepEqual(calls, ["/themes/nord/DVzhgQds"]);
     assert.deepEqual(await readdir(dir), [], "failed redirect must leave no cached or temp files");
   } finally {
-    globalThis.fetch = previousFetch;
     if (previousProtected === undefined) delete process.env.FERRIKI_ASSETS_PROTECTED;
     else process.env.FERRIKI_ASSETS_PROTECTED = previousProtected;
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test(
+  "abandoning a partial SDK download closes the socket and leaves the cache empty",
+  { timeout: 10000 },
+  async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), "ferriki-abort-stream-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const previous = process.env.FERRIKI_ASSETS_PROTECTED;
+    delete process.env.FERRIKI_ASSETS_PROTECTED;
+    t.after(() => {
+      if (previous !== undefined) process.env.FERRIKI_ASSETS_PROTECTED = previous;
+    });
+    const started = Promise.withResolvers();
+    const closed = Promise.withResolvers();
+    const mirror = await assetMirror(t, async (request, response) => {
+      if (request.url === "/theme") {
+        response.once("close", closed.resolve);
+        response.writeHead(200, { "content-length": body.length });
+        response.write(body.subarray(0, 3), started.resolve);
+      } else {
+        await started.promise;
+        response.writeHead(403).end();
+      }
+    });
+    const download = createAssetDownloader({
+      planAssets: async () => [
+        { path: "themes/nord.fktheme", url: `${mirror}/theme`, size: body.length, digest },
+        {
+          path: "languages/rust.fkgram",
+          url: `${mirror}/grammar`,
+          size: 1,
+          digest: "a".repeat(64),
+        },
+      ],
+      assetCacheDir: () => dir,
+    });
+    await assert.rejects(download(["rust"], ["nord"]), /HTTP 403/);
+    await closed.promise;
+    assert.deepEqual(await readdir(dir), []);
+  },
+);
 
 test("matchesCachedAsset handles ENOENT cleanly and isAlreadyPresent covers Windows lock codes", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ferriki-cache-race-"));
@@ -456,46 +470,29 @@ test("grammar fetch rejects all HTTP URLs and GitHub path traversal before fetch
   }
 });
 
-test("concurrent cross-process cache publication succeeds cleanly on host filesystem paths", async () => {
+test("concurrent cross-process cache publication succeeds cleanly on host filesystem paths", async (t) => {
   const rootDir = await mkdtemp(join(tmpdir(), "ferriki-concurrent-publish-"));
   const cacheDir = join(rootDir, "nested cache dir", "assets");
-  const barrierDir = join(rootDir, "barrier");
-  const goFile = join(barrierDir, "go");
+  const workerCount = 6;
+  const waiting = [];
+  const mirror = await assetMirror(t, (_request, response) => {
+    waiting.push(response);
+    if (waiting.length === workerCount) for (const pending of waiting) pending.end(body);
+  });
   const target = join(cacheDir, digest);
   const descriptor = {
     path: "themes/nord.fktheme",
-    url: "https://assets.ferriki.dev/themes/nord/DVzhgQds",
+    url: `${mirror}/themes/nord/DVzhgQds`,
     digest,
     size: body.length,
   };
   const moduleUrl = new URL("../ferriki/src/asset-download.mjs", import.meta.url).href;
   const childEnv = { ...process.env };
   delete childEnv.FERRIKI_ASSETS_PROTECTED;
-  let settled;
   try {
-    await mkdir(barrierDir, { recursive: true });
-    const workerCount = 6;
-    const workers = Array.from({ length: workerCount }, (_, index) => {
-      const readyFile = join(barrierDir, `ready-${index}`);
+    const workers = Array.from({ length: workerCount }, () => {
       const script = `
-        import { Buffer } from "node:buffer";
-        import { access, writeFile } from "node:fs/promises";
-        import { setTimeout as delay } from "node:timers/promises";
         import { createAssetDownloader } from ${JSON.stringify(moduleUrl)};
-        const payload = Buffer.from(${JSON.stringify(body.toString("utf8"))});
-        globalThis.fetch = async () => {
-          await writeFile(${JSON.stringify(readyFile)}, "1");
-          const deadline = Date.now() + 10_000;
-          while (Date.now() < deadline) {
-            try {
-              await access(${JSON.stringify(goFile)});
-              break;
-            } catch {
-              await delay(5);
-            }
-          }
-          return new Response(payload);
-        };
         const native = {
           planAssets: async () => [${JSON.stringify(descriptor)}],
           assetCacheDir: () => ${JSON.stringify(cacheDir)},
@@ -507,23 +504,14 @@ test("concurrent cross-process cache publication succeeds cleanly on host filesy
         timeout: 15_000,
       });
     });
-    settled = Promise.allSettled(workers);
-
-    // Wait until every child process has booted and entered fetch before
-    // releasing all 6 responses together so they genuinely race into publish.
-    const barrierDeadline = Date.now() + 10_000;
-    let readyCount = 0;
-    while (Date.now() < barrierDeadline) {
-      readyCount = (await readdir(barrierDir)).filter((name) => name.startsWith("ready-")).length;
-      if (readyCount === workerCount) break;
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
-    }
-    await writeFile(goFile, "1");
-
-    const outcomes = await settled;
+    const outcomes = await Promise.allSettled(workers);
     const failed = outcomes.find((outcome) => outcome.status === "rejected");
     if (failed) throw failed.reason;
-    assert.equal(readyCount, workerCount, "all concurrent cache workers must reach the barrier");
+    assert.equal(
+      waiting.length,
+      workerCount,
+      "all concurrent cache workers must reach the barrier",
+    );
 
     assert.deepEqual(await readFile(target), body);
     assert.equal(await matchesCachedAsset(target, descriptor), true);
@@ -534,8 +522,6 @@ test("concurrent cross-process cache publication succeeds cleanly on host filesy
       "concurrent cache publication must leave no temporary files behind",
     );
   } finally {
-    await writeFile(goFile, "1").catch(() => {});
-    if (settled) await settled;
     await rm(rootDir, { recursive: true, force: true });
   }
 });
@@ -607,19 +593,18 @@ async function holdWindowsShareReadLock(filePath) {
   };
 }
 
-test("cache publication handles an actively held destination cache file without leaving temp files", async () => {
+test("cache publication handles an actively held destination cache file without leaving temp files", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "ferriki-lock-contention-"));
   const target = join(dir, digest);
+  const mirror = await assetMirror(t, (_request, response) => response.end(body));
   const descriptor = {
     path: "themes/nord.fktheme",
-    url: "https://assets.ferriki.dev/themes/nord/DVzhgQds",
+    url: `${mirror}/themes/nord/DVzhgQds`,
     digest,
     size: body.length,
   };
-  const previousFetch = globalThis.fetch;
   const previousProtected = process.env.FERRIKI_ASSETS_PROTECTED;
   delete process.env.FERRIKI_ASSETS_PROTECTED;
-  globalThis.fetch = async () => new Response(body);
   let releaseLock;
   try {
     await writeFile(target, body);
@@ -660,7 +645,6 @@ test("cache publication handles an actively held destination cache file without 
     );
   } finally {
     if (releaseLock) await releaseLock();
-    globalThis.fetch = previousFetch;
     if (previousProtected === undefined) delete process.env.FERRIKI_ASSETS_PROTECTED;
     else process.env.FERRIKI_ASSETS_PROTECTED = previousProtected;
     await rm(dir, { recursive: true, force: true });

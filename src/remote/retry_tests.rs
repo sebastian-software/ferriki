@@ -6,7 +6,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
-use std::time::{Instant, UNIX_EPOCH};
+use std::time::Instant;
 
 const PAYLOAD: &[u8] = b"release-pinned payload";
 
@@ -45,9 +45,16 @@ impl Mirror {
                     .expect("bound request reads");
                 let mut reader = BufReader::new(stream.try_clone().expect("clone request stream"));
                 let mut line = String::new();
+                let mut user_agent = false;
                 while reader.read_line(&mut line).expect("read request") > 2 {
+                    let header = line.trim().to_ascii_lowercase();
+                    assert!(!header.starts_with("authorization:"));
+                    assert!(!header.starts_with("cookie:"));
+                    user_agent |=
+                        header == concat!("user-agent: ferriki/", env!("CARGO_PKG_VERSION"));
                     line.clear();
                 }
+                assert!(user_agent);
                 times.lock().expect("request times").push(Instant::now());
                 let reply = replies
                     .pop_front()
@@ -151,14 +158,7 @@ impl Fixture {
             .with_commit(Some("0123456789abcdef0123456789abcdef01234567".to_owned()))
             .resolve(&release, |_| None)
             .expect("test remote settings");
-        let mut source = RemoteAssetSource::new(&release, settings, true).expect("remote source");
-        // Local transport tests must not inherit a host's corporate proxy.
-        source.agent = ureq::Agent::config_builder()
-            .proxy(None)
-            .tls_config(source.agent.config().tls_config().clone())
-            .http_status_as_error(false)
-            .build()
-            .new_agent();
+        let source = RemoteAssetSource::new(&release, settings, true).expect("remote source");
         Self {
             source,
             digest,
@@ -211,8 +211,8 @@ fn retries_stop_after_three_attempts_and_a_later_call_can_recover() {
     assert!(matches!(
         error
             .source()
-            .and_then(|source| source.downcast_ref::<ureq::Error>()),
-        Some(ureq::Error::StatusCode(503))
+            .and_then(|source| source.downcast_ref::<app_tracking::client::Error>()),
+        Some(app_tracking::client::Error::HttpStatus(503))
     ));
     assert_eq!(mirror.requests().len(), 3);
     assert!(!fixture.cache.exists());
@@ -254,20 +254,13 @@ fn retry_after_is_honored_without_retrying_long_pauses_early() {
 }
 
 #[test]
-fn retry_after_http_dates_use_the_same_bounded_delay() {
-    let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
-    let value = httpdate::fmt_http_date(now + Duration::from_secs(2));
-    let failure = DownloadFailure {
-        source: ureq::Error::StatusCode(503),
-        retry_after: retry_after_delay(&value, now),
-    };
-    assert_eq!(failure.retry_delay(0), Some(Duration::from_secs(2)));
-    let value = httpdate::fmt_http_date(now + Duration::from_secs(120));
-    let failure = DownloadFailure {
-        source: ureq::Error::StatusCode(503),
-        retry_after: retry_after_delay(&value, now),
-    };
-    assert_eq!(failure.retry_delay(0), None);
+fn invalid_or_distant_retry_after_does_not_retry_early() {
+    for value in ["invalid", "Wed, 01 Jan 2098 00:00:00 GMT"] {
+        let mirror = Mirror::start([Reply::Status(429, Some(value))]);
+        let fixture = Fixture::new(&mirror);
+        assert!(fixture.source.read(&fixture.digest).is_err());
+        assert_eq!(mirror.requests().len(), 1);
+    }
 }
 
 #[test]
@@ -278,20 +271,19 @@ fn headers_and_body_use_only_the_deadline_left_after_backoff() {
     ] {
         let mirror = Mirror::start([Reply::Status(503, None), reply]);
         let fixture = Fixture::new(&mirror);
-        let error = fixture
-            .source
-            .read_remote_until(
-                &format!("http://{}", mirror.address),
-                PAYLOAD.len() as u64,
-                Instant::now() + Duration::from_millis(800),
-            )
-            .expect_err("shared deadline expires during second attempt");
+        let error = read_public(
+            &format!("http://{}", mirror.address),
+            fixture.digest.as_str(),
+            PAYLOAD.len() as u64,
+            Duration::from_millis(800),
+        )
+        .expect_err("shared deadline expires during second attempt");
         assert_eq!(error.kind(), ErrorKind::AssetDownload);
         assert!(matches!(
             error
                 .source()
-                .and_then(|source| source.downcast_ref::<ureq::Error>()),
-            Some(ureq::Error::Timeout(ureq::Timeout::Global))
+                .and_then(|source| source.downcast_ref::<app_tracking::client::Error>()),
+            Some(app_tracking::client::Error::Network)
         ));
         assert_eq!(mirror.requests().len(), 2);
         assert!(!fixture.cache.exists());
@@ -299,27 +291,7 @@ fn headers_and_body_use_only_the_deadline_left_after_backoff() {
 }
 
 #[test]
-fn certificate_configuration_and_cache_failures_do_not_retry() {
-    assert!(transient_transport_error(&ureq::Error::Io(
-        std::io::Error::other("opaque resolver failure")
-    )));
-    assert!(!transient_transport_error(&ureq::Error::Tls(
-        "untrusted certificate"
-    )));
-    assert!(!transient_transport_error(&ureq::Error::Rustls(
-        rustls::Error::InvalidCertificate(rustls::CertificateError::Expired)
-    )));
-    assert!(!transient_transport_error(&ureq::Error::BadUri(
-        "bad mirror".to_owned()
-    )));
-    for kind in [
-        std::io::ErrorKind::InvalidData,
-        std::io::ErrorKind::PermissionDenied,
-    ] {
-        assert!(!transient_transport_error(&ureq::Error::Io(
-            std::io::Error::from(kind)
-        )));
-    }
+fn cache_failures_do_not_retry() {
     let mirror = Mirror::start([]);
     let fixture = Fixture::new(&mirror);
     std::fs::write(&fixture.cache, b"not a cache directory").expect("block cache writes");
@@ -541,16 +513,13 @@ fn public_transport_refuses_redirects_without_retrying_or_following() {
             .unwrap();
         }
     });
-    let mirror = Mirror::start([]);
-    let fixture = Fixture::new(&mirror);
-    let error = fixture
-        .source
-        .read_remote_until(
-            &format!("http://{address}/asset"),
-            PAYLOAD.len() as u64,
-            Instant::now() + Duration::from_secs(5),
-        )
-        .expect_err("redirects must be rejected");
+    let error = read_public(
+        &format!("http://{address}/asset"),
+        AssetDigest::of(PAYLOAD).as_str(),
+        PAYLOAD.len() as u64,
+        Duration::from_secs(5),
+    )
+    .expect_err("redirects must be rejected");
     assert_eq!(error.kind(), ErrorKind::AssetDownload);
     assert_eq!(hits.load(Ordering::Relaxed), 1, "redirects are not retried");
     assert_eq!(
@@ -558,7 +527,6 @@ fn public_transport_refuses_redirects_without_retrying_or_following() {
         std::io::ErrorKind::WouldBlock,
         "redirect target must never be contacted"
     );
-    assert!(!fixture.cache.exists());
     stopped.store(true, Ordering::Relaxed);
     let _ = TcpStream::connect(address);
     thread.join().unwrap();

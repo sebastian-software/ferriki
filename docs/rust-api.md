@@ -380,8 +380,9 @@ let mut highlighter = Highlighter::builder()
   language/theme hash paths, run once online to populate the cache
   and reuse it, or use `DirectoryAssetSource`/`EmbeddedAssetSource` over a
   materialized local catalog. There is no bundled-catalog crate.
-- HTTP uses the blocking `ureq` client with rustls and the operating system's
-  trust store; `HTTPS_PROXY` is honored. The feature is not available on
+- For public CDN and mirror downloads, app-tracking uses blocking `ureq`
+  with rustls and the operating system's trust store. It honors `HTTPS_PROXY`.
+  Mirrors must serve the original bytes with identity encoding. The feature is not available on
   wasm32. [`examples/remote_assets.rs`](../examples/remote_assets.rs) runs it
   end to end.
 

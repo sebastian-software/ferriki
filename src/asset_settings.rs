@@ -112,6 +112,10 @@ pub(crate) fn validate_base_url(base_url: &str) -> Result<String> {
             }
         }
     }
+    // The SDK accepts only numeric loopback addresses for cleartext HTTP.
+    if !is_https && host.trim_end_matches('.').eq_ignore_ascii_case("localhost") {
+        return Ok(format!("http://127.0.0.1{}", &rest[host.len()..]));
+    }
     Ok(format!(
         "{}://{rest}",
         if is_https { "https" } else { "http" }
@@ -485,8 +489,8 @@ mod url_tests {
             )
             .unwrap_or_else(|err| panic!("expected valid asset_url for {valid}: {err}"));
             #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
-            ureq::http::Uri::try_from(url.as_str())
-                .unwrap_or_else(|err| panic!("ureq URI parser rejected {url}: {err}"));
+            app_tracking::client::Resource::new("asset", &url, 1, &"a".repeat(64))
+                .unwrap_or_else(|err| panic!("app-tracking rejected {url}: {err}"));
             #[cfg(not(all(feature = "remote", not(target_arch = "wasm32"))))]
             let _ = url;
         }
@@ -547,7 +551,7 @@ mod url_tests {
         );
         assert_eq!(
             resolve("HTTP://localhost:8080/mirror").unwrap().base_url,
-            "http://localhost:8080/mirror"
+            "http://127.0.0.1:8080/mirror"
         );
         assert!(validate_base_url("https://assets.ferriki.dev\n").is_err());
 

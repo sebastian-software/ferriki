@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-10-27
+Last updated: 2026-12-19
 
 ## Context
 
@@ -32,7 +32,7 @@ Ferriki is a native-only runtime. The published package executes highlighting
 exclusively in the Rust core.
 
 - JavaScript remains a thin host: addon loading, public API wiring, standard
-  asset transport through Node's built-in `fetch` (ADR 0013), hast-level
+  asset downloads through the app-tracking SDK (ADR 0013), hast-level
   callback dispatch and decoration edit replay for the host pipeline
   (eligible declarative calls render entirely in Rust per ADR 0008), the catalog
   projection, and the type surface.
@@ -180,6 +180,8 @@ native loader remains internal.
   framework-free server helper remains for manually authored reference hosts.
 - 2026-10-12: Keeps native declarative highlighting and framework-free
   presentation as separate runtime paths (#257, #263).
+
+- 2026-12-19: Route Node asset downloads through the shared SDK (#324).
 
 ## Amendment: Shared native packaging (2026-10-27)
 

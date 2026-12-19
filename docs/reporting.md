@@ -1,8 +1,8 @@
 # Optional Ferriki usage reports
 
-Ferriki uses the published [app-tracking 0.13.0 release](https://github.com/sebastian-software/app-tracking/releases/tag/app-tracking-v0.13.0)
-for [Rust](https://crates.io/crates/app-tracking/0.13.0) and
-[Node](https://www.npmjs.com/package/@sebastian-software/app-tracking/v/0.13.0).
+Ferriki uses the published [app-tracking 0.14.0 release](https://github.com/sebastian-software/app-tracking/releases/tag/app-tracking-v0.14.0)
+for [Rust](https://crates.io/crates/app-tracking/0.14.0) and
+[Node](https://www.npmjs.com/package/@sebastian-software/app-tracking/v/0.14.0).
 See the [public explanation](https://app-tracking.sebastian-software.com/)
 and [official tool-reporting notice](https://sebastian-software.com/privacy#tool-usage-reports).
 
@@ -15,7 +15,7 @@ public totals.
 
 ## What counts
 
-The [registered catalog](https://github.com/sebastian-software/app-tracking/blob/app-tracking-v0.13.0/contracts/event-catalog.json)
+The [registered catalog](https://github.com/sebastian-software/app-tracking/blob/app-tracking-v0.14.0/contracts/event-catalog.json)
 defines two metrics. The session is one Reporting object, which a host can share
 across highlighters. Rust clones share the same session.
 
