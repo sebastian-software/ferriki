@@ -618,25 +618,25 @@ importers:
         version: 25.3.3
     optionalDependencies:
       '@ferriki/darwin-arm64':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/darwin-arm64
       '@ferriki/linux-arm64-gnu':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/linux-arm64-gnu
       '@ferriki/linux-arm64-musl':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/linux-arm64-musl
       '@ferriki/linux-x64-gnu':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/linux-x64-gnu
       '@ferriki/linux-x64-musl':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/linux-x64-musl
       '@ferriki/win32-arm64-msvc':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/win32-arm64-msvc
       '@ferriki/win32-x64-msvc':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../platforms/win32-x64-msvc
   platforms/darwin-arm64: {}
   platforms/linux-arm64-gnu: {}
@@ -648,7 +648,7 @@ importers:
   vite:
     dependencies:
       '@ferriki/core':
-        specifier: 1.4.2
+        specifier: 1.5.0
         version: link:../ferriki
       magic-string:
         specifier: catalog:integrations
@@ -3151,8 +3151,11 @@ packages:
     os:
       - win32
   '@sebastian-software/app-tracking@0.14.0':
-    resolution: {integrity: sha512-zjjzaH/so3jyOHNyMUcNDB4OdRdwOv6lO85NP+yiUWDisnA1eLA39LgWfL+48ZkhlK7VRO6BcwTEPd/6Ex2tBg==}
-    engines: {node: ^22.0.0 || ^24.0.0 || ^26.0.0}
+    resolution:
+      integrity: >-
+        sha512-zjjzaH/so3jyOHNyMUcNDB4OdRdwOv6lO85NP+yiUWDisnA1eLA39LgWfL+48ZkhlK7VRO6BcwTEPd/6Ex2tBg==
+    engines:
+      node: ^22.0.0 || ^24.0.0 || ^26.0.0
   '@shikijs/core@4.5.0':
     resolution:
       integrity: >-
