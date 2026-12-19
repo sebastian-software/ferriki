@@ -1071,9 +1071,14 @@
       "scope_name": "text.html.markdown",
       "display_name": "Markdown",
       "aliases": [
-        "md"
+        "md",
+        "ffm",
+        "ferromark"
       ],
-      "embedded_langs": [],
+      "embedded_langs": [
+        "markdown-ffm-block",
+        "markdown-ffm-inline"
+      ],
       "embedded_langs_lazy": [
         "css",
         "html",
@@ -1119,6 +1124,43 @@
       "repository_id": "vscode",
       "selector": {
         "path": "extensions/markdown-basics/syntaxes/markdown.tmLanguage.json"
+      }
+    },
+    {
+      "id": "markdown-ffm-block",
+      "grammar_file": "markdown-ffm-block.json",
+      "scope_name": "source.ferriki-markdown-ffm-block",
+      "display_name": null,
+      "aliases": [],
+      "embedded_langs": [],
+      "embedded_langs_lazy": [
+        "yaml",
+        "toml"
+      ],
+      "inject_to": [
+        "text.html.markdown"
+      ],
+      "role": "dependency",
+      "repository_id": "local",
+      "selector": {
+        "path": "assets/grammars/local/markdown-ffm-block.tmLanguage.json"
+      }
+    },
+    {
+      "id": "markdown-ffm-inline",
+      "grammar_file": "markdown-ffm-inline.json",
+      "scope_name": "source.ferriki-markdown-ffm-inline",
+      "display_name": null,
+      "aliases": [],
+      "embedded_langs": [],
+      "embedded_langs_lazy": [],
+      "inject_to": [
+        "text.html.markdown"
+      ],
+      "role": "dependency",
+      "repository_id": "local",
+      "selector": {
+        "path": "assets/grammars/local/markdown-ffm-inline.tmLanguage.json"
       }
     },
     {

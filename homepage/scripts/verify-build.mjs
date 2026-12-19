@@ -3,7 +3,7 @@
 // Checks the prerendered site after `ardo build`: every documentation
 // page exists and wears the Monografie header and footer, the homepage carries
 // the published version, the chart and first-use figures recomputed from the
-// verified reports and the credits of its rendered specimens, the footprint
+// verified reports and the captions of its rendered specimens, the footprint
 // page carries its committed record, and the strict Node / optional Phiki
 // cohorts match the report.
 import { access, readdir, readFile } from "node:fs/promises";
@@ -208,8 +208,11 @@ const required = [
   [homepage, 'class="mono fk-site"'],
   [homepage, 'data-product="ferriki"'],
   [homepage, "@ferriki/core/react/macro"],
-  [homepage, `Real output of @ferriki/core ${samples.renderedWith["@ferriki/core"]}`],
-  [homepage, `Real output of @ferriki/vite ${samples.renderedWith["@ferriki/vite"]}`],
+  [
+    homepage,
+    `Both highlighters returned the same HTML for the ${samples.prepared.file} file above.`,
+  ],
+  [homepage, "Vite replaces the component with the finished block"],
   [homepage, `${report.agreement.ferriki.documents} / ${report.agreement.ferriki.of}`],
   [homepage, 'href="/guide/build-time-macros"'],
   [homepage, 'href="/guide/ferriki-and-syntect"'],

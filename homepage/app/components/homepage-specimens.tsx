@@ -12,8 +12,6 @@ import { displayName, family, relationsOf, toolHref } from "ferramenta-family/re
 
 import { firstUse, firstUseDocuments, formatMs, platforms, samples } from "./homepage-data";
 
-const core = samples.renderedWith["@ferriki/core"];
-
 /**
  * The ground a block of inline-styled output names for itself: a color, or
  * the fallback of the variable Ferriki lets a page override. Ardo clears the
@@ -86,8 +84,7 @@ export function DiagnosticsCards() {
         </MonoCard>
       </MonoCards>
       <MonoCredit>
-        Real output of @ferriki/core {core} for the {prepared.file} file above. Both highlighters
-        returned the same HTML.
+        Both highlighters returned the same HTML for the {prepared.file} file above.
       </MonoCredit>
     </MonoWide>
   );
@@ -148,9 +145,8 @@ export function MacroSheets() {
         }}
       />
       <figcaption className="mono-caption">
-        Real output of @ferriki/vite {samples.renderedWith["@ferriki/vite"]} with the
-        github-light-default theme. Vite replaces the component with the finished block. Choose
-        Source or Output for a wider view.
+        Vite replaces the component with the finished block, here in the github-light-default theme.
+        Choose Source or Output for a wider view.
       </figcaption>
     </figure>
   );
@@ -196,8 +192,7 @@ export function ThemeSwitch() {
         <Rendered html={themes.html} />
       </div>
       <figcaption className="mono-caption">
-        Real output of @ferriki/core {core}. One highlighting run produces the markup for all three
-        themes.
+        One highlighting run produces the markup for all three themes.
       </figcaption>
     </figure>
   );
@@ -222,8 +217,7 @@ export function CodeCards({ rust, node }: { rust: string; node: string }) {
         </MonoCard>
       </MonoCards>
       <MonoCredit>
-        Both programs are highlighted by @ferriki/core {core} in {code.theme}; so is the block the
-        Node.js program prints.
+        Both programs, and the block the Node.js program prints, are shown in {code.theme}.
       </MonoCredit>
     </MonoWide>
   );

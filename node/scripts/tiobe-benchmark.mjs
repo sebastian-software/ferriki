@@ -171,13 +171,18 @@ export async function createEngine(id, language, { regexPrefilter = true } = {})
       return referenceLanguages[name]();
     }),
   );
+  // Shiki 4.5 clears the host's injections when a lazy language reloads it.
+  // Finish registering fence languages before adding Markdown to the registry.
+  const loadMarkdownLast =
+    !ferrikiOptions && language.textmate === "markdown" && languageInputs.length > 1;
   const highlighter = await module.createHighlighter({
-    langs: languageInputs,
+    langs: loadMarkdownLast ? languageInputs.slice(1) : languageInputs,
     themes: ferrikiOptions ? [theme] : standardThemeRegistrations([theme]),
     engine,
     assets: { remote: false },
     ...(ferrikiOptions ?? {}),
   });
+  if (loadMarkdownLast) await highlighter.loadLanguage(languageInputs[0]);
   const options = { lang: language.textmate, theme };
   return {
     html: (code) => highlighter.codeToHtml(code, options),

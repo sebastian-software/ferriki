@@ -19,6 +19,9 @@ The catalog covers:
   Nix, Mermaid, gettext catalogs (PO/POT), Ferrocat Catalog Lines (FCL), diffs,
   regular expressions, WebAssembly text, and WGSL.
 
+The [Markdown grammar](markdown-grammar.md) includes Ferromark Flavored
+Markdown. Use `markdown`, `md`, `ffm`, or `ferromark` for the same highlighting.
+
 The first-party `fcl` grammar highlights FCL1 and FCL2 fields and their tab
 separators. It includes the shared ICU MessageFormat grammar in IDs and targets.
 Headerless snippets use the FCL1 interpretation; include a `%FCL2` header to
@@ -130,8 +133,8 @@ own pinned submodules. Ferriki follows the Linguist collection pin instead of
 tracking every specialist repository's branch independently. Angular, Vue,
 Svelte, Astro, HTML/SVG tagged templates, and CSS-in-JS are the six explicit
 external repository exceptions. Handlebars comes from VS Code; Liquid and Glimmer follow Linguist.
-Ferriki also maintains the shared ICU MessageFormat grammar, FCL and three
-Mermaid injections in [the local grammar directory](../assets/grammars/local).
+Ferriki also maintains the shared ICU MessageFormat grammar, FCL, and Markdown
+and Mermaid injections in [the local grammar directory](../assets/grammars/local).
 
 The importer discovers VS Code grammars from `contributes.grammars` without
 executing package scripts. Linguist's submodule commits come from the pinned
