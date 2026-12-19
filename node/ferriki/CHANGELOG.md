@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/sebastian-software/ferriki/compare/v1.4.2...v1.5.0) (2026-12-19)
+
+
+### Features
+
+* **grammars:** highlight Ferromark syntax in standard Markdown ([#437](https://github.com/sebastian-software/ferriki/issues/437)) ([295c7df](https://github.com/sebastian-software/ferriki/commit/295c7df6cfd44fd0dd987d35a48417df85a6d3e1))
+* **homepage:** follow Ferriki from plain code to a finished proof ([#429](https://github.com/sebastian-software/ferriki/issues/429)) ([5baebc3](https://github.com/sebastian-software/ferriki/commit/5baebc35671308ee9aed77c2bbedb7087842cf69))
+* use app-tracking for asset downloads and opt-in usage reports ([#436](https://github.com/sebastian-software/ferriki/issues/436)) ([4427a42](https://github.com/sebastian-software/ferriki/commit/4427a425dcb306896d6afbeed92be1c89f9fc018))
+
+
+### Bug Fixes
+
+* **grammars:** read Styled Components from Open VSX ([#425](https://github.com/sebastian-software/ferriki/issues/425)) ([17e8106](https://github.com/sebastian-software/ferriki/commit/17e8106eeb0b72e86ff61f341543188bc9dbfe90))
+
 ## [1.4.2](https://github.com/sebastian-software/ferriki/compare/v1.4.1...v1.4.2) (2026-12-07)
 
 

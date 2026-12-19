@@ -218,7 +218,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "ferriki"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "app-tracking",
  "ferriki-asset-gen",
@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "ferriki-asset-gen"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "ferriki-textmate",
  "postcard",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "ferriki-core"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "ferriki",
  "napi",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "ferriki-textmate"
-version = "1.4.2"
+version = "1.5.0"
 dependencies = [
  "ferroni",
  "serde",
