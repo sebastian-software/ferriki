@@ -27,6 +27,7 @@ compatibility tests must converge on this matrix.
 | ---------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ShikiError`                                                           | Stable     | Public error identity. Facade validation and lifecycle failures use this class; native implementation details do not leak as the normal API.                                                                                         |
 | `ferrikiVersion()`                                                     | Stable     | Returns the loaded native core version, or `undefined` when the platform binding is unavailable.                                                                                                                                     |
+| `createReporting()` | Stable | Passive host-controlled [reporting session](reporting.md). |
 | `createHighlighter()`                                                  | Stable     | Async factory for lazy language/theme inputs and reusable highlighting.                                                                                                                                                              |
 | `createHighlighterCore()`                                              | Stable     | Async reusable factory with the same highlighter contract and no adapter ownership.                                                                                                                                                  |
 | `createHighlighterCoreSync()`                                          | Stable     | Sync reusable factory for already-resolved registrations.                                                                                                                                                                            |
@@ -75,6 +76,7 @@ The singleton retains its first creation's defaults.
 | `langs`              | Stable  | Accepts names, synchronous registrations, arrays, promises, or loader functions. Custom registrations are validated and cached (#46).                                                                                                                                                                                       |
 | `themes`             | Stable  | Accepts names, synchronous registrations, arrays, promises, or loader functions. Custom registrations are validated and cached (#46).                                                                                                                                                                                       |
 | `langAlias`          | Stable  | Explicit alias-to-canonical mapping. Cycles and unknown targets produce `ShikiError`.                                                                                                                                                                                                                                       |
+| `reporting` | Stable | Optional session shared by the host. No automatic prompts or uploads. |
 | `assets`             | Stable  | `{ remote, baseUrl, cacheDir }` for the release-pinned standard payloads (ADR 0013). Unset fields fall back to `FERRIKI_ASSETS_REMOTE`, `FERRIKI_ASSETS_BASE_URL` and `FERRIKI_CACHE_DIR`; an explicit option wins. Unknown keys and invalid values produce `ShikiError` with `ERR_USAGE`.                                  |
 | `regexPrefilter`     | Stable  | Factory-only boolean, default `true` enables prefiltering. Prepared assets use Eager for static groups; source-only and captured dynamic scanners retain Auto. `false` prevents prefilter construction for one-shot use. Applies to every grammar in the highlighter; invalid values produce `ShikiError` with `ERR_USAGE`. |
 | `engine`             | Removed | Engine injection is not a Ferriki runtime extension point; native matching is selected by the Ferriki binding.                                                                                                                                                                                                              |
@@ -171,7 +173,8 @@ sidecar is published (see #52).
   `loadLanguage`, `loadTheme` and the one-shot functions for the `lang`,
   `theme` and `themes` they receive) download, verify and cache payloads,
   including a language's embedded languages. Synchronous factories, sync
-  loads and highlighting never perform I/O beyond the cache. A payload that
+  loads and highlighting never download assets. Explicit reporting sessions
+  can enqueue local observations asynchronously. A payload that
   cannot be downloaded, fails its SHA-256 digest, or is missing from the cache
   with downloads turned off fails with `FerrikiError` and `ERR_ASSET`, whose
   message names the remedies. Transient download failures use bounded retries;

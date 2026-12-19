@@ -13,7 +13,7 @@ export function protectedSelected(env = process.env) {
   throw new Error("Invalid FERRIKI_ASSETS_PROTECTED setting.");
 }
 
-export async function protectedUrl(asset, signal, env = process.env, request = fetch) {
+export async function protectedDownload(asset, signal, env = process.env, download) {
   const token = env.FERRIKI_DOWNLOAD_TOKEN;
   if (!token || /[\r\n]/.test(token))
     throw new Error("Protected asset downloads require FERRIKI_DOWNLOAD_TOKEN.");
@@ -32,53 +32,21 @@ export async function protectedUrl(asset, signal, env = process.env, request = f
     !PATH.test(source.pathname)
   )
     throw new Error("Protected assets require the default CDN and a canonical asset path.");
-  let response;
   try {
-    response = await request(ISSUER, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ path: source.pathname, sha256: asset.digest }),
-      redirect: "error",
-      signal,
-    });
+    download ??= (await import("../assets/app-tracking/index.mjs")).downloadSigned;
+    return await download(
+      {
+        id: "asset",
+        issuerUrl: ISSUER,
+        cdnOrigin: PROTECTED,
+        path: source.pathname,
+        sha256: asset.digest,
+        bytes: asset.size,
+      },
+      token,
+      { signal, maxBytes: asset.size },
+    );
   } catch {
-    throw new Error("Protected asset authorization failed.");
-  }
-  if (response.status !== 200 || !response.body) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error("Protected asset authorization failed.");
-  }
-  let body = "";
-  try {
-    let size = 0;
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    for await (const chunk of response.body) {
-      size += chunk.byteLength;
-      if (size > 8192) throw new Error("too large");
-      body += decoder.decode(chunk, { stream: true });
-    }
-    body += decoder.decode();
-    const issued = JSON.parse(body);
-    if (
-      issued.bytes !== asset.size ||
-      issued.sha256 !== asset.digest ||
-      typeof issued.url !== "string"
-    )
-      throw new Error("invalid");
-    const url = new URL(issued.url);
-    if (
-      url.origin !== PROTECTED ||
-      url.username ||
-      url.password ||
-      url.hash ||
-      url.pathname !== source.pathname ||
-      [...url.searchParams.keys()].sort().join(",") !== "expires,token" ||
-      !/^[\w-]+$/.test(url.searchParams.get("token") || "") ||
-      !/^\d+$/.test(url.searchParams.get("expires") || "")
-    )
-      throw new Error("invalid");
-    return url.href;
-  } catch {
-    throw new Error("Protected asset authorization returned an invalid response.");
+    throw new Error("Protected asset download failed.");
   }
 }

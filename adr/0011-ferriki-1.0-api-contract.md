@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-11-26
+Last updated: 2026-12-18
 
 ## Context
 
@@ -46,6 +46,8 @@ and HAST data, and the public Rust token APIs remain available. The npm package
 exposes no Rust API; Rust consumers use the published crates of
 [ADR 0012](0012-publishable-rust-highlighter.md).
 
+Hosts can attach a [reporting session](../docs/reporting.md) at construction.
+Only explicit host actions open settings or schedule background delivery.
 The contract lists the `assets` option, its environment variables and the
 sync/async download boundary of
 [ADR 0013](0013-cdn-loaded-standard-assets.md). The CI typecheck checks the
@@ -101,6 +103,8 @@ Prepared default retain their behavior. [ADR 0021](0021-precompiled-pattern-side
 owns the mode semantics and benchmark separation.
 
 ## History
+
+- 2026-12-18: Document the explicit reporting session and host controls (#324).
 
 - 2026-11-26: Updated explicit regex policies to reflect that `regexMode`,
   `RegexMode`, `RegexDiagnostics`, and `getRegexDiagnostics()` shipped in

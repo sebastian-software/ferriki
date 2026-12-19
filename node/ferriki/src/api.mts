@@ -47,7 +47,7 @@ export type RegistrationInput<T> =
 
 /**
  * Where standard grammars and themes come from. Payloads are downloaded from a
- * release-pinned CDN with Node's built-in fetch on first use, verified by
+ * release-pinned CDN through app-tracking on first use, verified by
  * SHA-256 and cached. Unset fields fall back to `FERRIKI_ASSETS_REMOTE`,
  * `FERRIKI_ASSETS_BASE_URL` and `FERRIKI_CACHE_DIR`.
  */
@@ -79,6 +79,38 @@ export interface RegexDiagnostics {
   invalidPreparedGroups: number;
 }
 
+/** A host-controlled reporting session. Creating one never grants consent. */
+export interface Reporting {
+  /** Ask only from an explicit interactive settings action. */
+  requestPermission: () => Promise<"granted" | "declined" | "unavailable">;
+  /** Call only with informed approval from the CI operator. */
+  enableCiAfterConsent: () => Promise<void>;
+  status: () => Promise<ReportingStatus>;
+  preview: () => Promise<{ open: unknown[]; batches: unknown[] }>;
+  setDisabled: (disabled: boolean) => Promise<void>;
+  withdraw: () => Promise<void>;
+  /** Queue authenticated deletion. Flush and inspect deletionPending later. */
+  delete: () => Promise<void>;
+  flushInBackground: () => Promise<boolean>;
+}
+
+export interface ReportingStatus {
+  decision: "undecided" | "granted" | "declined";
+  optIn: boolean;
+  collectOptIn: boolean;
+  disabled: boolean;
+  deletionPending: boolean;
+  openDimensions: number;
+  queuedBatches: number;
+  dropped: number;
+}
+
+/** Pass a private per-job directory only for separately authorized CI use. */
+export declare function createReporting(options?: {
+  offline?: boolean;
+  ciStateDir?: string;
+}): Promise<Reporting>;
+
 export interface HighlighterOptions {
   /** Automatic regex prefiltering (default: true). Disable to avoid construction for one-shot use. */
   regexPrefilter?: boolean;
@@ -90,6 +122,8 @@ export interface HighlighterOptions {
   /** Default hooks. A call's `transformers` replaces these; `[]` disables them. */
   transformers?: readonly ShikiTransformer[];
   assets?: AssetOptions;
+  /** Explicit host session for optional app-tracking observations. */
+  reporting?: Reporting;
 }
 
 export interface HighlighterSyncOptions {
@@ -104,6 +138,8 @@ export interface HighlighterSyncOptions {
   transformers?: readonly ShikiTransformer[];
   /** A synchronous highlighter never downloads; it loads only cached payloads. */
   assets?: AssetOptions;
+  /** Explicit host session for optional app-tracking observations. */
+  reporting?: Reporting;
 }
 
 export interface HighlightOptions {

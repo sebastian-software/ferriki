@@ -1,6 +1,4 @@
-// The Node asset boundary uses a real native plan and Node fetch against a
-// local mirror. Rust plans manifest paths and verifies cache reads; JavaScript
-// streams, hashes and atomically installs the bytes.
+// Exercise native planning, the packaged SDK and atomic cache publication against a local mirror.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
@@ -55,6 +53,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   const reply = transientReplies.get(relative)?.shift();
+  if (typeof reply === "function") return reply(response);
   if (reply === "reset") {
     request.socket.destroy();
     return;
@@ -81,7 +80,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (interrupted.has(relative) || reply === "interrupt") {
-    response.writeHead(200, { "content-length": body.length + 100 });
+    response.writeHead(200, { "content-length": body.length });
     response.write(body.subarray(0, 32));
     setTimeout(() => response.destroy(), 20);
     return;
@@ -265,35 +264,6 @@ try {
     recovering.dispose();
   }
 
-  for (const [code, recover] of [
-    ["UND_ERR_CONNECT_TIMEOUT", true],
-    ["CERT_HAS_EXPIRED", false],
-  ]) {
-    const failureCache = join(tempRoot, code);
-    const failingNative = createNative({ remote: true, baseUrl, cacheDir: failureCache });
-    const originalFetch = globalThis.fetch;
-    const cause = Object.assign(new Error(code), { code });
-    const failure = new TypeError("fetch failed", { cause });
-    let attempts = 0;
-    globalThis.fetch = async (...arguments_) => {
-      attempts++;
-      if (attempts === 1 || !recover) throw failure;
-      return originalFetch(...arguments_);
-    };
-    try {
-      const pending = createAssetDownloader(failingNative)([], ["nord"]);
-      if (recover) {
-        await pending;
-        assert.deepEqual(await readFile(join(failureCache, collisionAsset.sha256)), collisionBytes);
-      } else await assert.rejects(pending, (error) => error === failure);
-      assert.equal(attempts, recover ? 2 : 1, `${code} is classified by its cause, not TypeError`);
-      assert(!(await readdir(failureCache)).some((name) => name.endsWith(".tmp")));
-    } finally {
-      globalThis.fetch = originalFetch;
-      failingNative.dispose();
-    }
-  }
-
   const exhaustedCache = join(tempRoot, "exhausted-retries");
   const exhausted = createNative({ remote: true, baseUrl, cacheDir: exhaustedCache });
   const exhaustedDownload = createAssetDownloader(exhausted);
@@ -380,7 +350,7 @@ try {
   oversized.add("themes/monokai.fktheme");
   await assert.rejects(
     createAssetDownloader(oversizedNative)([], ["monokai"]),
-    /exceeded its release-pinned size/,
+    /release-pinned SHA-256 and size/,
   );
   assert(!(await readdir(oversizedCache)).some((name) => name.endsWith(".tmp")));
   assert(
@@ -470,13 +440,25 @@ try {
 
   const retryCache = join(tempRoot, "one-shot-retry-cache");
   const retryOffset = requests.length;
+  const singletonAssets = ["languages/json.fkgram", "languages/json.fkbc", "themes/nord.fktheme"];
+  // Hold the failures until all three requests arrive. Otherwise the grammar
+  // failure can cancel the first theme request before it reaches the mirror,
+  // leaving the scripted theme failure for the explicit retry.
+  const firstBatch = [];
+  const failTogether = (response) => {
+    firstBatch.push(response);
+    if (firstBatch.length === singletonAssets.length)
+      for (const pending of firstBatch) pending.writeHead(404).end();
+  };
+  for (const path of singletonAssets) transientReplies.set(path, [failTogether]);
   await runOneShotProbe("singleton-retry", retryCache);
   const retryRequests = requests.slice(retryOffset);
-  assert.equal(
-    retryRequests.length,
-    3,
-    "only the explicit retry downloads grammar, bytecode and theme",
-  );
+  for (const path of singletonAssets)
+    assert.equal(
+      retryRequests.filter((url) => url === remotePath(path)).length,
+      2,
+      "concurrent callers share the failed batch and the explicit retry succeeds",
+    );
 
   const empty = { remote: false, cacheDir: join(tempRoot, "facade-empty") };
   await assert.rejects(createHighlighter({ assets: empty, langs: ["rust"] }), {

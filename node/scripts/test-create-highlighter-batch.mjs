@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,6 +89,21 @@ globalThis.__ferrikiBatchTestBinding = {
   },
 };
 
+// This suite controls the timing of SDK results. Real HTTP, retries and
+// integrity checks run against loopback mirrors in check-ferriki-remote-assets.
+globalThis.__ferrikiBatchDownload = async ({ url }, options) => {
+  const response = await globalThis.__ferrikiBatchResponse(url, options);
+  if (response.status !== 200)
+    throw Object.assign(new Error("Test HTTP failure"), {
+      code: "HttpStatus",
+      status: response.status,
+    });
+  const dir = await mkdtemp(join(tmpdir(), "ferriki-batch-artifact-"));
+  const path = join(dir, "artifact");
+  await writeFile(path, new Uint8Array(await response.arrayBuffer()));
+  return { path, close: () => rm(dir, { recursive: true, force: true }) };
+};
+
 const loaderHookSource = `
 const mockCatalogSource = ${JSON.stringify(`
 export const languageCatalog = [
@@ -123,6 +138,9 @@ export async function rename(oldPath, newPath) {
 `)};
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier.endsWith("assets/app-tracking/index.mjs")) {
+    return { url: "data:text/javascript,export const download = globalThis.__ferrikiBatchDownload", shortCircuit: true };
+  }
   if (specifier.endsWith("assets/standard/catalog.mjs")) {
     return { url: "ferriki-test://catalog.mjs", shortCircuit: true };
   }
@@ -267,7 +285,7 @@ test("createHighlighter preserves language-before-theme error precedence and dis
 test("createHighlighter prefers required language download errors over earlier theme failures", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-batch-error-order-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("typescript-grammar").digest("hex");
   const themeDigest = createHash("sha256").update("nord-theme").digest("hex");
   planCacheDir = dir;
@@ -286,7 +304,7 @@ test("createHighlighter prefers required language download errors over earlier t
     },
   ];
   const failureOrder = [];
-  globalThis.fetch = async (url) => {
+  globalThis.__ferrikiBatchResponse = async (url) => {
     if (String(url).includes("/themes/nord/")) {
       // Theme fails immediately with permanent 404.
       failureOrder.push("theme");
@@ -318,7 +336,7 @@ test("createHighlighter prefers required language download errors over earlier t
     );
     assert.equal(disposedCount, 1);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -461,7 +479,7 @@ test("custom language aliased to a standard ID does not suppress standard gramma
 test("failed optional sidecar download is retried on explicit language reload", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-sidecar-retry-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const sidecarBody = Buffer.from("sidecar-bytes");
   const sidecarDigest = createHash("sha256").update(sidecarBody).digest("hex");
   planCacheDir = dir;
@@ -474,7 +492,7 @@ test("failed optional sidecar download is retried on explicit language reload", 
     },
   ];
   let failSidecar = true;
-  globalThis.fetch = async () => {
+  globalThis.__ferrikiBatchResponse = async () => {
     if (failSidecar) return new Response(null, { status: 404 });
     return new Response(sidecarBody, { status: 200 });
   };
@@ -502,7 +520,7 @@ test("failed optional sidecar download is retried on explicit language reload", 
       highlighter.dispose();
     }
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -535,7 +553,7 @@ test("mixed standard and unknown languages fall back to language-first ERR_ASSET
 test("root language reload retries when an embedded dependency sidecar previously failed", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-embedded-sidecar-retry-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const sidecarBody = Buffer.from("ts-sidecar");
   const sidecarDigest = createHash("sha256").update(sidecarBody).digest("hex");
   planCacheDir = dir;
@@ -548,7 +566,7 @@ test("root language reload retries when an embedded dependency sidecar previousl
     },
   ];
   let failSidecar = true;
-  globalThis.fetch = async () => {
+  globalThis.__ferrikiBatchResponse = async () => {
     if (failSidecar) return new Response(null, { status: 404 });
     return new Response(sidecarBody, { status: 200 });
   };
@@ -576,7 +594,7 @@ test("root language reload retries when an embedded dependency sidecar previousl
       highlighter.dispose();
     }
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -604,7 +622,7 @@ test("raw scope-name requests stay on the language-first path before theme prefe
 test("failed asset download evicts staged verified payloads on a live highlighter", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-evict-on-fail-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const dummyDigest = createHash("sha256").update("placeholder").digest("hex");
   const highlighter = await createHighlighter({ langs: [], themes: [] });
   try {
@@ -619,7 +637,7 @@ test("failed asset download evicts staged verified payloads on a live highlighte
         url: "https://mirror.example/json/12345678",
       },
     ];
-    globalThis.fetch = async () => new Response(null, { status: 404 });
+    globalThis.__ferrikiBatchResponse = async () => new Response(null, { status: 404 });
     await assert.rejects(highlighter.loadLanguage("typescript", "json"), (error) => {
       assert(error instanceof FerrikiError);
       assert.equal(error.code, "ERR_ASSET");
@@ -627,7 +645,7 @@ test("failed asset download evicts staged verified payloads on a live highlighte
     });
     assert.deepEqual(evictCalls, [{ languages: ["typescript", "json"], themes: [] }]);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     highlighter.dispose();
     await rm(dir, { recursive: true, force: true });
   }
@@ -709,7 +727,7 @@ test("registration failure evicts unconsumed staged payloads without disrupting 
 test("required grammar download failures reject without waiting for slow theme downloads", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-fast-fail-lang-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const dummyDigest = createHash("sha256").update("placeholder").digest("hex");
   const themeDigest = createHash("sha256").update("slow-theme-body").digest("hex");
   planCacheDir = dir;
@@ -732,7 +750,7 @@ test("required grammar download failures reject without waiting for slow theme d
     releaseThemeFetch = resolve;
   });
   let themeSettled = false;
-  globalThis.fetch = async (url, init) => {
+  globalThis.__ferrikiBatchResponse = async (url, init) => {
     if (String(url).includes("/themes/nord/")) {
       await waitWithAbort(themeGate, init?.signal);
       themeSettled = true;
@@ -765,7 +783,7 @@ test("required grammar download failures reject without waiting for slow theme d
     assert.equal(unhandled.length, 0, "abandoned theme abort must not trigger unhandledRejection");
   } finally {
     process.off("unhandledRejection", onUnhandled);
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -835,7 +853,7 @@ test("resolveRegistrations allows deep finite wrapper chains and duplicate loade
 test("combined planning failure on a theme cache error still surfaces language download failures first", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-theme-plan-err-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const dummyDigest = createHash("sha256").update("placeholder").digest("hex");
   planCacheDir = dir;
   planHandler = async (languages, themes) => {
@@ -851,7 +869,7 @@ test("combined planning failure on a theme cache error still surfaces language d
       },
     ];
   };
-  globalThis.fetch = async () => new Response(null, { status: 404 });
+  globalThis.__ferrikiBatchResponse = async () => new Response(null, { status: 404 });
   try {
     await assert.rejects(
       createHighlighter({ langs: ["typescript"], themes: ["nord"] }),
@@ -872,7 +890,7 @@ test("combined planning failure on a theme cache error still surfaces language d
     ]);
     assert.equal(disposedCount, 1);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -880,7 +898,7 @@ test("combined planning failure on a theme cache error still surfaces language d
 test("in-flight grammar downloads settle before rejecting so immediate retries make fresh requests", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-settle-grammars-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("ts-grammar").digest("hex");
   const jsonBody = Buffer.from("json-grammar-body");
   const jsonDigest = createHash("sha256").update(jsonBody).digest("hex");
@@ -913,7 +931,7 @@ test("in-flight grammar downloads settle before rejecting so immediate retries m
   let themeSettled = false;
   let jsonAttempts = 0;
   let firstJsonSettled = false;
-  globalThis.fetch = async (url, init) => {
+  globalThis.__ferrikiBatchResponse = async (url, init) => {
     const target = String(url);
     if (target.includes("/themes/nord/")) {
       await waitWithAbort(themeGate, init?.signal);
@@ -971,7 +989,7 @@ test("in-flight grammar downloads settle before rejecting so immediate retries m
     releaseThemeFetch();
     await delay(20);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -999,7 +1017,7 @@ test("resolveRegistrations rejects objects with null or empty default fields", a
 test("sidecar failure only marks affected languages for replanning, not unrelated batch peers", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-sidecar-selective-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsSidecarBody = Buffer.from("ts-sidecar-bytes");
   const tsSidecarDigest = createHash("sha256").update(tsSidecarBody).digest("hex");
   const jsonSidecarBody = Buffer.from("json-sidecar-bytes");
@@ -1019,7 +1037,7 @@ test("sidecar failure only marks affected languages for replanning, not unrelate
       url: "https://mirror.example/json/12345678",
     },
   ];
-  globalThis.fetch = async (url) => {
+  globalThis.__ferrikiBatchResponse = async (url) => {
     if (String(url).includes("/json/")) return new Response(null, { status: 404 });
     return new Response(tsSidecarBody, { status: 200 });
   };
@@ -1043,7 +1061,7 @@ test("sidecar failure only marks affected languages for replanning, not unrelate
       highlighter.dispose();
     }
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1052,7 +1070,7 @@ test("native grammar errors take precedence when simultaneous theme prefetch fai
   // Case 1: theme download fails (404) while cached grammar fails native registration.
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-native-lang-over-theme-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const dummyDigest = createHash("sha256").update("placeholder").digest("hex");
   planCacheDir = dir;
   planEntries = [
@@ -1064,7 +1082,7 @@ test("native grammar errors take precedence when simultaneous theme prefetch fai
     },
   ];
   loadGrammarError = new Error("Corrupt grammar payload for typescript");
-  globalThis.fetch = async () => new Response(null, { status: 404 });
+  globalThis.__ferrikiBatchResponse = async () => new Response(null, { status: 404 });
   try {
     await assert.rejects(
       createHighlighter({ langs: ["typescript"], themes: ["nord"] }),
@@ -1110,7 +1128,7 @@ test("native grammar errors take precedence when simultaneous theme prefetch fai
     ]);
     assert.equal(disposedCount, 1);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1118,7 +1136,7 @@ test("native grammar errors take precedence when simultaneous theme prefetch fai
 test("abandoned theme download does not poison an explicit retry", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-abandoned-theme-retry-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("ts-grammar").digest("hex");
   const themeBody = Buffer.from("nord-theme-body");
   const themeDigest = createHash("sha256").update(themeBody).digest("hex");
@@ -1147,7 +1165,7 @@ test("abandoned theme download does not poison an explicit retry", async () => {
   });
   let stalledThemeFinished = false;
   let themeAttempts = 0;
-  globalThis.fetch = async (url, init) => {
+  globalThis.__ferrikiBatchResponse = async (url, init) => {
     if (String(url).includes("/themes/nord/")) {
       themeAttempts += 1;
       if (themeAttempts === 1) {
@@ -1203,7 +1221,7 @@ test("abandoned theme download does not poison an explicit retry", async () => {
     assert.equal(unhandled.length, 0);
   } finally {
     process.off("unhandledRejection", onUnhandled);
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1237,7 +1255,7 @@ test("resolveRegistrations handles 4000-level nested arrays without stack overfl
 test("abandoned theme fetch aborts when the last waiter leaves, but stays alive when shared", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-abort-abandoned-theme-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("ts-grammar-abort").digest("hex");
   const themeBody = Buffer.from("nord-theme-abort-body");
   const themeDigest = createHash("sha256").update(themeBody).digest("hex");
@@ -1268,7 +1286,7 @@ test("abandoned theme fetch aborts when the last waiter leaves, but stays alive 
         url: "https://mirror.example/themes/nord/12345678",
       },
     ];
-    globalThis.fetch = async (url, init) => {
+    globalThis.__ferrikiBatchResponse = async (url, init) => {
       if (String(url).includes("/themes/nord/")) {
         unsharedThemeSignal = init?.signal;
         notifyUnsharedThemeStarted();
@@ -1340,7 +1358,7 @@ test("abandoned theme fetch aborts when the last waiter leaves, but stays alive 
       if (plannedCount === 2) notifyBothPlanned();
       return entries;
     };
-    globalThis.fetch = async (url, init) => {
+    globalThis.__ferrikiBatchResponse = async (url, init) => {
       if (String(url).includes("/themes/nord/")) {
         sharedThemeFetches += 1;
         sharedThemeSignal = init?.signal;
@@ -1373,7 +1391,7 @@ test("abandoned theme fetch aborts when the last waiter leaves, but stays alive 
     const sharedHighlighter = await sharingCaller;
     sharedHighlighter.dispose();
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1452,91 +1470,10 @@ test('custom theme object named "none" does not load or require backing theme no
   }
 });
 
-test("aborted unshared streaming theme download cleans up its .tmp file before rejecting", async () => {
-  resetTracking();
-  const dir = await mkdtemp(join(tmpdir(), "ferriki-tmp-cleanup-on-abort-"));
-  const previousFetch = globalThis.fetch;
-  const tsDigest = createHash("sha256").update("ts-grammar-tmp").digest("hex");
-  const themeBody = Buffer.from("nord-streaming-theme-body");
-  const themeDigest = createHash("sha256").update(themeBody).digest("hex");
-  planCacheDir = dir;
-  planEntries = [
-    {
-      path: "languages/typescript.fkgram",
-      digest: tsDigest,
-      size: 14,
-      url: "https://mirror.example/typescript/12345678",
-    },
-    {
-      path: "themes/nord.fktheme",
-      digest: themeDigest,
-      size: themeBody.length,
-      url: "https://mirror.example/themes/nord/12345678",
-    },
-  ];
-  let notifyChunkWritten;
-  const chunkWritten = new Promise((resolve) => {
-    notifyChunkWritten = resolve;
-  });
-  let releaseGrammar;
-  const grammarGate = new Promise((resolve) => {
-    releaseGrammar = resolve;
-  });
-  globalThis.fetch = async (url) => {
-    if (String(url).includes("/themes/nord/")) {
-      const stream = new ReadableStream({
-        start(controller) {
-          // Emit a partial chunk so createWriteStream opens and writes a .tmp file,
-          // then stay open until pipeline aborts on the abandoned signal.
-          controller.enqueue(themeBody.subarray(0, 8));
-          notifyChunkWritten();
-        },
-      });
-      return new Response(stream, { status: 200 });
-    }
-    await grammarGate;
-    return new Response(null, { status: 403 });
-  };
-  try {
-    const pending = createHighlighter({ langs: ["typescript"], themes: ["nord"] });
-    await chunkWritten;
-    // Give the write stream a tick to flush the first chunk and create the .tmp file on disk.
-    let tmpSeen = false;
-    for (let i = 0; i < 40; i++) {
-      const files = await readdir(dir);
-      if (files.some((name) => name.endsWith(".tmp"))) {
-        tmpSeen = true;
-        break;
-      }
-      await delay(5);
-    }
-    assert.equal(tmpSeen, true, "streaming theme download must have created a .tmp file");
-
-    releaseGrammar();
-    await assert.rejects(pending, (error) => {
-      assert(error instanceof FerrikiError);
-      assert.equal(error.code, "ERR_ASSET");
-      assert.match(error.message, /typescript\/12345678.*HTTP 403/);
-      return true;
-    });
-
-    // Immediately upon rejection, zero leftover .tmp files may remain in cacheDir.
-    const remaining = await readdir(dir);
-    assert.deepEqual(
-      remaining.filter((name) => name.endsWith(".tmp")),
-      [],
-      `aborted theme download must remove its .tmp file before rejecting, found: ${JSON.stringify(remaining)}`,
-    );
-  } finally {
-    globalThis.fetch = previousFetch;
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("unabortable fetch wrapper on abandoned theme does not block grammar rejection", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-unabortable-fetch-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("ts-grammar-unabortable").digest("hex");
   const themeBody = Buffer.from("nord-unabortable-theme-body");
   const themeDigest = createHash("sha256").update(themeBody).digest("hex");
@@ -1566,7 +1503,7 @@ test("unabortable fetch wrapper on abandoned theme does not block grammar reject
   let themeResolved = false;
   // Deliberately ignore `init.signal` to simulate a custom fetch wrapper that
   // hangs forever even after AbortController.abort() is called.
-  globalThis.fetch = async (url) => {
+  globalThis.__ferrikiBatchResponse = async (url) => {
     if (String(url).includes("/themes/nord/")) {
       notifyHungThemeStarted();
       await hungThemeGate;
@@ -1599,7 +1536,7 @@ test("unabortable fetch wrapper on abandoned theme does not block grammar reject
     assert.equal(themeResolved, true);
     assert.deepEqual(await readdir(dir), []);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1664,97 +1601,6 @@ test("resolveRegistrations allows 70 static .default wrappers while bounding dyn
   }
 });
 
-test("abandoned streaming theme with never-settling ReadableStream.cancel() still unlinks .tmp and rejects", async () => {
-  resetTracking();
-  const dir = await mkdtemp(join(tmpdir(), "ferriki-hanging-cancel-"));
-  const previousFetch = globalThis.fetch;
-  const tsDigest = createHash("sha256").update("ts-grammar-hanging-cancel").digest("hex");
-  const themeBody = Buffer.from("nord-hanging-cancel-body");
-  const themeDigest = createHash("sha256").update(themeBody).digest("hex");
-  planCacheDir = dir;
-  planEntries = [
-    {
-      path: "languages/typescript.fkgram",
-      digest: tsDigest,
-      size: 25,
-      url: "https://mirror.example/typescript/12345678",
-    },
-    {
-      path: "themes/nord.fktheme",
-      digest: themeDigest,
-      size: themeBody.length,
-      url: "https://mirror.example/themes/nord/12345678",
-    },
-  ];
-  let notifyChunkEnqueued;
-  const chunkEnqueued = new Promise((resolve) => {
-    notifyChunkEnqueued = resolve;
-  });
-  let releaseGrammar;
-  const grammarGate = new Promise((resolve) => {
-    releaseGrammar = resolve;
-  });
-  let cancelCalled = false;
-  let releaseCancel;
-  const cancelGate = new Promise((resolve) => {
-    releaseCancel = resolve;
-  });
-  globalThis.fetch = async (url) => {
-    if (String(url).includes("/themes/nord/")) {
-      const stream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(themeBody.subarray(0, 8));
-          notifyChunkEnqueued();
-        },
-        cancel() {
-          cancelCalled = true;
-          return cancelGate;
-        },
-      });
-      return new Response(stream, { status: 200 });
-    }
-    await grammarGate;
-    return new Response(null, { status: 403 });
-  };
-  try {
-    const pending = createHighlighter({ langs: ["typescript"], themes: ["nord"] });
-    await chunkEnqueued;
-    let tmpSeen = false;
-    for (let i = 0; i < 40; i++) {
-      const files = await readdir(dir);
-      if (files.some((name) => name.endsWith(".tmp"))) {
-        tmpSeen = true;
-        break;
-      }
-      await delay(5);
-    }
-    assert.equal(tmpSeen, true, "streaming theme download must have created a .tmp file");
-
-    releaseGrammar();
-    await assert.rejects(pending, (error) => {
-      assert(error instanceof FerrikiError);
-      assert.equal(error.code, "ERR_ASSET");
-      assert.match(error.message, /typescript\/12345678.*HTTP 403/);
-      return true;
-    });
-
-    // Local .tmp file must already be removed even though cancel() has NOT settled.
-    const remaining = await readdir(dir);
-    assert.deepEqual(
-      remaining.filter((name) => name.endsWith(".tmp")),
-      [],
-      `aborted download must unlink .tmp immediately without waiting for ReadableStream.cancel(), found: ${JSON.stringify(remaining)}`,
-    );
-    assert.equal(cancelCalled, true);
-
-    releaseCancel();
-    await delay(10);
-  } finally {
-    globalThis.fetch = previousFetch;
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
 test("resolveRegistrations bounds hostile fresh-wrapper .default getters with ERR_USAGE", async () => {
   resetTracking();
   const makeFreshDefault = () => ({
@@ -1773,7 +1619,7 @@ test("resolveRegistrations bounds hostile fresh-wrapper .default getters with ER
 test("failed temporary file cleanup surfaces error and stops download retries", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-rm-tmp-error-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const themeBody = Buffer.from("nord-rm-fail-body");
   const themeDigest = createHash("sha256").update(themeBody).digest("hex");
   planCacheDir = dir;
@@ -1786,42 +1632,18 @@ test("failed temporary file cleanup surfaces error and stops download retries", 
     },
   ];
   let fetchAttempts = 0;
-  let streamController;
-  let notifyChunkEnqueued;
-  const chunkEnqueued = new Promise((resolve) => {
-    notifyChunkEnqueued = resolve;
-  });
-  globalThis.fetch = async () => {
-    fetchAttempts += 1;
-    const stream = new ReadableStream({
-      start(controller) {
-        streamController = controller;
-        controller.enqueue(themeBody.subarray(0, 6));
-        notifyChunkEnqueued();
-      },
-    });
-    return new Response(stream, { status: 200 });
+  globalThis.__ferrikiBatchResponse = async () => {
+    fetchAttempts++;
+    return new Response(themeBody);
+  };
+  globalThis.__ferrikiBatchTestRenameHook = async (_rename, temporary) => {
+    // Replace the temporary file with a directory to force cleanup to fail.
+    await rm(temporary);
+    await mkdir(temporary);
+    throw new Error("publication failed");
   };
   try {
     const pending = createHighlighter({ langs: [], themes: ["nord"] });
-    await chunkEnqueued;
-    let tmpName;
-    for (let i = 0; i < 40; i++) {
-      const files = await readdir(dir);
-      tmpName = files.find((name) => name.endsWith(".tmp"));
-      if (tmpName) break;
-      await delay(5);
-    }
-    assert(tmpName, "expected a .tmp file to be created");
-
-    // Replace the .tmp file with a directory so non-recursive `rm(temporary, { force: true })`
-    // deterministically fails with EISDIR (even as root), then trigger a transient stream error.
-    const tmpPath = join(dir, tmpName);
-    await rm(tmpPath);
-    await mkdir(tmpPath);
-    const transient = Object.assign(new Error("simulated reset"), { code: "ECONNRESET" });
-    streamController.error(transient);
-
     await assert.rejects(pending, (error) => {
       assert(error instanceof FerrikiError);
       assert.equal(error.code, "ERR_ASSET");
@@ -1834,7 +1656,8 @@ test("failed temporary file cleanup surfaces error and stops download retries", 
       "non-ENOENT temporary file cleanup error must stop retries instead of retrying",
     );
   } finally {
-    globalThis.fetch = previousFetch;
+    delete globalThis.__ferrikiBatchTestRenameHook;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1902,7 +1725,7 @@ test("resolveRegistrations invokes thenables asynchronously and rejects self-res
 test("native grammar error rejects immediately when language prefetch finishes while theme fetch is stalled", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-native-err-fast-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsBody = Buffer.from("typescript-grammar-payload");
   const tsDigest = createHash("sha256").update(tsBody).digest("hex");
   const themeBody = Buffer.from("nord-stalled-theme-payload");
@@ -1934,7 +1757,7 @@ test("native grammar error rejects immediately when language prefetch finishes w
   let themeFinished = false;
   let themeSignal;
   // Theme fetch stalls indefinitely even if signal aborts (worst-case unabortable wrapper).
-  globalThis.fetch = async (url, init) => {
+  globalThis.__ferrikiBatchResponse = async (url, init) => {
     if (String(url).includes("/themes/nord/")) {
       themeSignal = init?.signal;
       notifyThemeStarted();
@@ -1970,7 +1793,7 @@ test("native grammar error rejects immediately when language prefetch finishes w
     releaseStalledTheme();
     await delay(10);
   } finally {
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1978,7 +1801,7 @@ test("native grammar error rejects immediately when language prefetch finishes w
 test("abort arriving during theme publication waits for publication to settle without racing", async () => {
   resetTracking();
   const dir = await mkdtemp(join(tmpdir(), "ferriki-abort-during-publish-"));
-  const previousFetch = globalThis.fetch;
+  const previousResponse = globalThis.__ferrikiBatchResponse;
   const tsDigest = createHash("sha256").update("ts-grammar-publish-race").digest("hex");
   const themeBody = Buffer.from("nord-publish-race-verified-body");
   const themeDigest = createHash("sha256").update(themeBody).digest("hex");
@@ -2013,7 +1836,7 @@ test("abort arriving during theme publication waits for publication to settle wi
     await publishGate;
     return realRename(oldPath, newPath);
   };
-  globalThis.fetch = async (url, init) => {
+  globalThis.__ferrikiBatchResponse = async (url, init) => {
     if (String(url).includes("/themes/nord/")) {
       themeSignal = init?.signal;
       return new Response(themeBody, { status: 200 });
@@ -2070,7 +1893,7 @@ test("abort arriving during theme publication waits for publication to settle wi
   } finally {
     globalThis.__ferrikiBatchTestRenameHook = null;
     process.off("unhandledRejection", onUnhandled);
-    globalThis.fetch = previousFetch;
+    globalThis.__ferrikiBatchResponse = previousResponse;
     await rm(dir, { recursive: true, force: true });
   }
 });

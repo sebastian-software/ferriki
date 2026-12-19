@@ -149,6 +149,7 @@ impl Highlighter {
                 .map(|token| &mut token.offset),
             code,
         )?;
+        self.record_use(language);
         Ok(result)
     }
 
@@ -207,6 +208,7 @@ impl Highlighter {
                 .map(|token| &mut token.offset),
             code,
         )?;
+        self.record_use(language);
         Ok(result)
     }
 
@@ -221,7 +223,7 @@ impl Highlighter {
         theme: &str,
         render_options: &RenderOptions,
     ) -> Result<String> {
-        self.core.highlight_to_html(
+        let html = self.core.highlight_to_html(
             code,
             language,
             theme,
@@ -229,7 +231,9 @@ impl Highlighter {
                 render_options.style_mode == crate::StyleMode::Classes,
             ),
             render_options,
-        )
+        )?;
+        self.record_use(language);
+        Ok(html)
     }
 
     /// Highlights directly to escaped, balanced inner HTML per source line.
@@ -244,13 +248,15 @@ impl Highlighter {
         render_options: &RenderOptions,
     ) -> Result<HighlightedLines> {
         if render_options.style_mode == crate::StyleMode::Inline {
-            return self.core.highlight_html_lines_inline(
+            let lines = self.core.highlight_html_lines_inline(
                 code,
                 language,
                 theme,
                 &TokenizeOptions::default(),
                 render_options,
-            );
+            )?;
+            self.record_use(language);
+            return Ok(lines);
         }
         let tokens = self.core.tokenize(
             code,
@@ -259,6 +265,7 @@ impl Highlighter {
             &TokenizeOptions::default().with_preserve_scope_boundaries(true),
         )?;
         let lines = render_html_lines(&tokens, render_options);
+        self.record_use(language);
         Ok(HighlightedLines {
             lines,
             foreground: tokens.foreground,
@@ -281,7 +288,22 @@ impl Highlighter {
             theme,
             &TokenizeOptions::default().with_preserve_scope_boundaries(true),
         )?;
+        self.record_use(language);
         Ok(crate::render_html_with_css(&result, render_options))
+    }
+
+    fn record_use(&self, language: &str) {
+        #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+        if let Some(catalogs) = &self.core.standard_assets
+            && let Some(reporting) = &catalogs.reporting
+            && let Some(id) = catalogs.languages.resolve_id(language)
+            && self.core.loaded_language_ids.contains(id)
+            && !self.core.loaded_custom_language_ids.contains(id)
+        {
+            reporting.language(id, "explicit");
+        }
+        #[cfg(not(all(feature = "remote", not(target_arch = "wasm32"))))]
+        let _ = language;
     }
 
     /// Loads a standard language and its dependencies; returns false if absent.
@@ -902,6 +924,15 @@ impl HighlighterCore {
         };
         for (asset, raw_grammar) in staged {
             self.register_loaded_grammar(&asset, raw_grammar);
+            #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+            if asset.scope_name != scope
+                && let Some(reporting) = self
+                    .standard_assets
+                    .as_ref()
+                    .and_then(|assets| assets.reporting.as_ref())
+            {
+                reporting.language(&asset.id, "dependency");
+            }
             self.refresh_injections(&asset.scope_name);
         }
         Ok(Some(scope))

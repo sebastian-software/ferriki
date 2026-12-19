@@ -204,6 +204,13 @@ by one online run, or point `FERRIKI_ASSETS_BASE_URL` at a mirror that serves
 the immutable `<language-id>/<short-hash>` and `themes/<theme-id>/<short-hash>` paths. See
 [troubleshooting](./troubleshooting.md#offline-and-air-gapped-use).
 
+### Optional reporting
+
+`createReporting` returns a promise for a passive `Reporting` session.
+Pass it as `reporting` when creating a highlighter. Its `status()` method
+returns a promise for `ReportingStatus`. See [usage reports](reporting.md)
+for counting, consent, offline behavior and deletion.
+
 ## Highlighter methods
 
 | Method                                           | Result                  | Notes                                                         |

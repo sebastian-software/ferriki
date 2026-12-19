@@ -14,6 +14,7 @@ import {
 } from "../ferriki/index.mjs";
 import { loadFerrikiNativeBinding } from "../ferriki/native.mjs";
 import { createAssetDownloader } from "../ferriki/src/asset-download.mjs";
+import { assetMirror } from "./fixtures/asset-mirror.mjs";
 import { TEST_ASSET_CACHE_DIR } from "./test-asset-env.mjs";
 
 const standardAssetRoot = join(
@@ -380,7 +381,7 @@ test("throwing option getter in codeToHtml preserves FerrikiError ERR_INTERNAL w
   }
 });
 
-test("dispose during pending planAssets reports ERR_USAGE instead of ERR_ASSET", async () => {
+test("dispose during pending planAssets reports ERR_USAGE instead of ERR_ASSET", async (t) => {
   let resolvePlan;
   let disposed = false;
   let assetCacheDirCalls = 0;
@@ -446,7 +447,6 @@ test("dispose during pending planAssets reports ERR_USAGE instead of ERR_ASSET",
   // If downloadAssets rejects after dispose() runs while a fetch is pending, report ERR_USAGE.
   const previousProtected = process.env.FERRIKI_ASSETS_PROTECTED;
   delete process.env.FERRIKI_ASSETS_PROTECTED;
-  const originalFetch = globalThis.fetch;
   let rejectFetch;
   let resolveFetchStarted;
   const fetchStarted = new Promise((resolve) => {
@@ -454,18 +454,17 @@ test("dispose during pending planAssets reports ERR_USAGE instead of ERR_ASSET",
   });
   let fetchDisposed = false;
   const fetchCache = mkdtempSync(join(tmpdir(), "ferriki-dispose-fetch-"));
-  globalThis.fetch = () =>
-    new Promise((_resolve, reject) => {
-      rejectFetch = reject;
-      resolveFetchStarted();
-    });
+  const mirror = await assetMirror(t, (_request, response) => {
+    rejectFetch = () => response.writeHead(404).end();
+    resolveFetchStarted();
+  });
   try {
     const failingDownload = createAssetDownloader(
       {
         planAssets: async () => [
           {
             path: "languages/javascript.fkasset",
-            url: "https://example.test/javascript.fkasset",
+            url: `${mirror}/javascript.fkasset`,
             digest: "b".repeat(64),
             size: 10,
           },
@@ -479,12 +478,11 @@ test("dispose during pending planAssets reports ERR_USAGE instead of ERR_ASSET",
     const pendingDownload = failingDownload(["javascript"], []);
     await fetchStarted;
     fetchDisposed = true;
-    rejectFetch(new Error("network failed"));
+    rejectFetch();
     await assert.rejects(pendingDownload, isDisposedError);
   } finally {
     if (previousProtected === undefined) delete process.env.FERRIKI_ASSETS_PROTECTED;
     else process.env.FERRIKI_ASSETS_PROTECTED = previousProtected;
-    globalThis.fetch = originalFetch;
     rmSync(fetchCache, { recursive: true, force: true });
   }
 

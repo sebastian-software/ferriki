@@ -204,7 +204,7 @@ if (remoteAssetsCheck.status !== 0) process.exit(remoteAssetsCheck.status || 1);
 
 const protectedAssetsCheck = spawnSync(
   process.execPath,
-  ["--test", "./scripts/test-protected-assets.mjs"],
+  ["--test", "./scripts/test-protected-assets.mjs", "./scripts/test-reporting.mjs"],
   {
     cwd: nodeRoot,
     env: process.env,

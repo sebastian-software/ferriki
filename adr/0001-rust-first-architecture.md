@@ -4,7 +4,7 @@
 
 Accepted
 
-Last updated: 2026-10-10
+Last updated: 2026-12-19
 
 ## Context
 
@@ -19,8 +19,8 @@ Ferriki is Rust-first.
 - Runtime behavior belongs in Rust.
 - JavaScript exists to host the native addon, expose the public API, and keep
   the compatibility contract stable.
-- The Node host uses built-in `fetch` to transport release-pinned standard
-  assets; Rust still resolves manifests, plans downloads and verifies cached
+- The Node host uses app-tracking to download release-pinned standard
+  assets. Rust resolves manifests, plans downloads and verifies cached
   payloads ([ADR 0013](0013-cdn-loaded-standard-assets.md)).
 - Product behavior stays in Rust except for Node host mechanics such as the
   standard-asset transport in ADR 0013. Rust retains asset resolution and
@@ -55,3 +55,4 @@ Ferriki is Rust-first.
   keeping manifest planning and cache verification in Rust.
 
 - 2026-10-10: Records native decoration policy with JS object replay and callbacks (#122).
+- 2026-12-19: Use the shared app-tracking SDK for Node downloads while keeping asset planning in Rust (#324).

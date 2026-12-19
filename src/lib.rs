@@ -35,6 +35,8 @@ mod precompiled_cache;
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 mod remote;
 mod render;
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+mod reporting;
 mod theme_data;
 mod tokens;
 
@@ -76,6 +78,8 @@ pub use render::{
     HtmlWithCss, RenderOptions, StyleMode, render_hast, render_html, render_html_lines,
     render_html_with_css,
 };
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+pub use reporting::Reporting;
 pub use theme_data::{ThemeData, parse_theme_data};
 pub use tokens::{
     HighlightThemeMetadata, HighlightThemeToken, HighlightThemeTokenStyle, HighlightToken,

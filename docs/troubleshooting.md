@@ -92,6 +92,14 @@ tarballs into a temporary consumer with lifecycle scripts disabled, and imports
 only the installed `@ferriki/core` package. A failure usually means a missing `files` entry, asset, declaration,
 or platform sidecar. Inspect `npm pack --dry-run` from `node/ferriki`.
 
+## Missing reports or pending deletion
+
+Check the [reporting session and settings](reporting.md). Verify the host
+attached a session, received consent and scheduled background delivery.
+Rust hosts must dispatch the worker argument before normal argument parsing.
+Offline sessions defer deletion until the worker receives acknowledgement.
+A download failure and a reporting failure are independent.
+
 ## `Ferriki could not download assets` or `… is not cached`
 
 Standard grammars and themes are not bundled; they are downloaded on first use
@@ -115,7 +123,7 @@ loadLanguage or loadTheme first`**: a synchronous path met a language or theme
 - **`… remote assets are turned off`**: `remote: false` or
   `FERRIKI_ASSETS_REMOTE=0` is set and the cache lacks the payload.
 
-Node fetch uses Node's TLS configuration. For a corporate certificate
+The SDK uses Node's TLS configuration. For a corporate certificate
 authority, set `NODE_EXTRA_CA_CERTS` before starting Node, or enable system CA
 loading on a Node version that supports it; see [asset loading](asset-loading.md).
 

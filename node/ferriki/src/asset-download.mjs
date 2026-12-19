@@ -1,30 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createWriteStream, constants as fsConstants, readFileSync } from "node:fs";
-import { mkdir, open, rename, rm } from "node:fs/promises";
+import { constants as fsConstants, readFileSync } from "node:fs";
+import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { setTimeout as delay } from "node:timers/promises";
 
-import { protectedSelected, protectedUrl } from "./protected-assets.mjs";
+import { protectedDownload, protectedSelected } from "./protected-assets.mjs";
 
 const DOWNLOAD_TIMEOUT_MS = 60_000;
-const DOWNLOAD_ATTEMPTS = 3;
-const RETRY_DELAY_MS = 250;
-const MAX_RETRY_DELAY_MS = 5_000;
-const TRANSIENT_NETWORK_CODES = new Set([
-  "EAI_AGAIN",
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
-  "ETIMEDOUT",
-  "UND_ERR_BODY_TIMEOUT",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_HEADERS_TIMEOUT",
-  "UND_ERR_SOCKET",
-]);
 // Identifies the client like the Rust loader's `ferriki/<version>`.
 const USER_AGENT = `ferriki/${JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version} (node)`;
 const MAX_DOWNLOAD_WORKERS = 6;
@@ -32,8 +14,8 @@ const IPV4_LOOPBACK =
   /^127\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 const inFlight = new Map();
 
-/** Plans native manifest assets, then downloads cache misses with Node fetch. */
-export function createAssetDownloader(native, assertActive) {
+/** Plans native manifest assets, then downloads cache misses with app-tracking. */
+export function createAssetDownloader(native, assertActive, reporting) {
   return async (languages, themes, options = {}) => {
     assertActive?.();
     let plan;
@@ -51,7 +33,7 @@ export function createAssetDownloader(native, assertActive) {
           const cacheDir = native.assetCacheDir();
           if (typeof cacheDir !== "string" || !cacheDir)
             throw new Error("Native asset planner did not provide a cache directory.");
-          await downloadAssets(langPlan, cacheDir);
+          await downloadAssets(langPlan, cacheDir, {}, reporting);
           assertActive?.();
         }
         if (options.onLanguagesReady) options.onLanguagesReady();
@@ -67,7 +49,7 @@ export function createAssetDownloader(native, assertActive) {
       throw new Error("Native asset planner did not provide a cache directory.");
     let result;
     try {
-      result = await downloadAssets(plan, cacheDir, options);
+      result = await downloadAssets(plan, cacheDir, options, reporting);
     } catch (error) {
       assertActive?.();
       throw error;
@@ -77,7 +59,7 @@ export function createAssetDownloader(native, assertActive) {
   };
 }
 
-function downloadAssets(plan, cacheDir, options = {}) {
+function downloadAssets(plan, cacheDir, options, reporting) {
   return new Promise((resolve, reject) => {
     let next = 0;
     let activeLanguageDownloads = 0;
@@ -147,7 +129,7 @@ function downloadAssets(plan, cacheDir, options = {}) {
         if (languageAsset) activeLanguageDownloads += 1;
         let lease;
         try {
-          lease = acquireDownload(asset, cacheDir);
+          lease = acquireDownload(asset, cacheDir, reporting);
           activeLeases.add(lease);
           await lease.promise;
         } catch (error) {
@@ -214,15 +196,24 @@ function isRequiredLanguagePath(path) {
   return isLanguagePath(path) && !optionalBytecodeLanguageId(path);
 }
 
-function acquireDownload(asset, cacheDir) {
+function acquireDownload(asset, cacheDir, reporting) {
   validatePlanAsset(asset);
   const target = resolve(cacheDir, asset.digest);
-  const key = `${target}:${protectedSelected() ? "protected" : "public"}`;
+  const isProtected = protectedSelected();
+  const key = `${target}:${isProtected ? "protected" : "public"}`;
   let entry = inFlight.get(key);
   if (!entry) {
     const controller = new AbortController();
-    entry = { controller, promise: null, waiters: 0, tempCleanup: undefined };
-    entry.promise = downloadAsset(asset, target, controller.signal, entry).finally(() => {
+    const transfer = isProtected ? protectedDownload : publicDownload;
+    entry = { controller, promise: null, waiters: 0, publication: undefined };
+    entry.promise = downloadAsset(
+      asset,
+      target,
+      controller.signal,
+      entry,
+      reporting,
+      transfer,
+    ).finally(() => {
       if (inFlight.get(key) === entry) inFlight.delete(key);
     });
     inFlight.set(key, entry);
@@ -239,7 +230,7 @@ function acquireDownload(asset, cacheDir) {
         if (inFlight.get(key) === entry) inFlight.delete(key);
         if (abortIfAbandoned) {
           entry.controller.abort();
-          return entry.tempCleanup;
+          return entry.publication?.catch(() => {});
         }
       }
       return undefined;
@@ -380,160 +371,60 @@ function validatePlanAsset(asset) {
     throw new Error("Native asset planner returned an invalid payload descriptor.");
 }
 
-async function downloadAsset(asset, target, cancelSignal, entry) {
-  const signal = AbortSignal.any([cancelSignal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
-  const isProtected = protectedSelected();
-  const url = isProtected ? await protectedUrl(asset, signal) : asset.url;
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await downloadAttempt(asset, target, signal, url, isProtected, entry);
-    } catch (error) {
-      if (signal.aborted || attempt + 1 >= DOWNLOAD_ATTEMPTS) throw error;
-      const wait = retryDelay(error, attempt);
-      if (wait === undefined) throw error;
-      await delay(wait, undefined, { signal });
-    }
-  }
-}
-
-class DownloadHttpError extends Error {
-  constructor(url, response) {
-    super(`Downloading ${url} failed: HTTP ${response.status}`);
-    this.status = response.status;
-    this.retryAfter = response.headers.get("retry-after");
-  }
-}
-
-function retryDelay(error, attempt) {
-  let wait = RETRY_DELAY_MS * 2 ** attempt;
-  if (error instanceof DownloadHttpError) {
-    if (error.status !== 408 && error.status !== 429 && (error.status < 500 || error.status > 599))
-      return;
-    if (error.retryAfter !== null) {
-      const after = /^\d+$/.test(error.retryAfter)
-        ? Number(error.retryAfter) * 1_000
-        : Date.parse(error.retryAfter) - Date.now();
-      if (!Number.isNaN(after)) wait = Math.max(wait, after);
-    }
-  } else if (!isTransientNetworkError(error)) return;
-  // A longer server-directed pause should fail rather than retrying early or
-  // holding an asset worker indefinitely.
-  return wait <= MAX_RETRY_DELAY_MS ? wait : undefined;
-}
-
-function isTransientNetworkError(error) {
-  return (
-    error?.name === "TimeoutError" ||
-    TRANSIENT_NETWORK_CODES.has(error?.code) ||
-    (error instanceof AggregateError &&
-      error.errors.length > 0 &&
-      error.errors.every(isTransientNetworkError)) ||
-    (error?.cause !== undefined && isTransientNetworkError(error.cause))
-  );
-}
-
-async function downloadAttempt(asset, target, signal, url, isProtected, entry) {
-  const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
-  let resolveTempCleanup;
-  let tempOpened = false;
-  let tempCleaned = false;
-  let abortCleanup;
-  let onAbort;
-  const finishTempCleanup = () => {
-    if (!resolveTempCleanup) return;
-    const resolve = resolveTempCleanup;
-    resolveTempCleanup = undefined;
-    entry.tempCleanup = undefined;
-    resolve();
-  };
+async function publicDownload(asset, signal) {
+  const { download } = await import("../assets/app-tracking/index.mjs");
+  const url = new URL(asset.url);
+  // Only numeric loopback addresses can use cleartext HTTP in the SDK.
+  if (url.protocol === "http:" && ["localhost", "localhost."].includes(url.hostname))
+    url.hostname = "127.0.0.1";
   try {
-    await mkdir(dirname(target), { recursive: true });
-    const response = await fetch(url, {
-      headers: { "user-agent": USER_AGENT },
-      redirect: "error",
-      signal,
-    });
-    if (response.status !== 200) {
-      await response.body?.cancel().catch(() => {});
-      throw new DownloadHttpError(asset.url, response);
-    }
-    if (!response.body) throw new Error(`Downloading ${asset.url} failed: response has no body.`);
-
-    const hash = createHash("sha256");
-    let size = 0;
-    const verifyAndBound = new Transform({
-      transform(chunk, _encoding, callback) {
-        size += chunk.byteLength;
-        if (size > asset.size) {
-          callback(new Error(`${asset.url} exceeded its release-pinned size.`));
-          return;
-        }
-        hash.update(chunk);
-        callback(null, chunk);
+    return await download(
+      {
+        id: "asset",
+        url: url.href,
+        bytes: asset.size,
+        sha256: asset.digest,
+        userAgent: USER_AGENT,
+        retry: true,
       },
-    });
-    if (signal.aborted) {
-      await response.body.cancel().catch(() => {});
-      throw signal.reason ?? new Error("Aborted");
-    }
-    tempOpened = true;
-    entry.tempCleanup = new Promise((resolve) => {
-      resolveTempCleanup = resolve;
-    });
-    const writer = createWriteStream(temporary, { flags: "wx" });
-    onAbort = () => {
-      abortCleanup = (async () => {
-        try {
-          if (!writer.closed) {
-            await new Promise((resolve) => {
-              writer.once("close", resolve);
-              writer.destroy();
-            });
-          }
-          await rm(temporary, { force: true });
-          tempCleaned = true;
-        } catch {
-          // Best-effort local unlink on early abandonment; normal `finally`
-          // still surfaces any cleanup error if `pipeline` settles.
-        } finally {
-          finishTempCleanup();
-        }
-      })();
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) onAbort();
-    await pipeline(Readable.fromWeb(response.body), verifyAndBound, writer, { signal });
-    // Detach the abort-unlink handler once streaming finishes so an abort
-    // arriving during publication never deletes `temporary` out from under
-    // `publishTemporaryAsset`; `entry.tempCleanup` still resolves in `finally`.
-    signal.removeEventListener("abort", onAbort);
-    onAbort = undefined;
-    if (abortCleanup) {
-      await abortCleanup;
-      throw signal.reason ?? new Error("Aborted");
-    }
-    if (size !== asset.size || hash.digest("hex") !== asset.digest)
+      { signal, timeoutMs: DOWNLOAD_TIMEOUT_MS, maxBytes: asset.size },
+    );
+  } catch (error) {
+    if (error.code === "HttpStatus")
+      throw new Error(`Downloading ${asset.url} failed: HTTP ${error.status}`, { cause: error });
+    if (error.code === "Integrity")
       throw new Error(
         `${asset.url} did not match its release-pinned SHA-256 and size; it was not cached.`,
+        { cause: error },
       );
-
-    await publishTemporaryAsset(temporary, target, asset);
-  } catch (error) {
-    if (isProtected) throw new Error("Protected asset download failed.");
     throw error;
+  }
+}
+
+async function downloadAsset(asset, target, signal, entry, reporting, transfer) {
+  await mkdir(dirname(target), { recursive: true });
+  signal.throwIfAborted();
+  const artifact = await transfer(asset, signal);
+  try {
+    signal.throwIfAborted();
+    reporting?.transfer(asset.path);
+    // Only publication owns a cache-local temporary file. Wait for its cleanup
+    // on abandonment without blocking other loaders on a stalled transfer.
+    entry.publication = installAsset(artifact.path, target, asset, signal);
+    await entry.publication;
   } finally {
-    if (onAbort) signal.removeEventListener("abort", onAbort);
-    if (abortCleanup) await abortCleanup;
-    // A successful rename consumes the temporary path. On a concurrent-cache
-    // hit or error, remove the temporary file without hiding non-ENOENT I/O
-    // errors that should stop retries.
-    if (tempOpened && (resolveTempCleanup || !tempCleaned)) {
-      try {
-        await rm(temporary, { force: true });
-      } finally {
-        finishTempCleanup();
-      }
-    }
+    await artifact.close();
+  }
+}
+
+async function installAsset(source, target, asset, signal) {
+  const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
+  await copyFile(source, temporary, fsConstants.COPYFILE_EXCL);
+  try {
+    signal.throwIfAborted();
+    await publishTemporaryAsset(temporary, target, asset);
+  } finally {
+    await rm(temporary, { force: true });
   }
 }
 

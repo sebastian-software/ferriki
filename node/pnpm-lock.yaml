@@ -91,6 +91,9 @@ catalogs:
       specifier: ^1.2.79
       version: 1.2.79
   inlined:
+    '@sebastian-software/app-tracking':
+      specifier: 0.14.0
+      version: 0.14.0
     ansi-sequence-parser:
       specifier: ^1.1.3
       version: 1.1.3
@@ -607,6 +610,9 @@ importers:
         version: 3.5.47(typescript@5.9.3)
   ferriki:
     devDependencies:
+      '@sebastian-software/app-tracking':
+        specifier: catalog:inlined
+        version: 0.14.0
       '@types/node':
         specifier: catalog:types
         version: 25.3.3
@@ -3144,6 +3150,9 @@ packages:
       - x64
     os:
       - win32
+  '@sebastian-software/app-tracking@0.14.0':
+    resolution: {integrity: sha512-zjjzaH/so3jyOHNyMUcNDB4OdRdwOv6lO85NP+yiUWDisnA1eLA39LgWfL+48ZkhlK7VRO6BcwTEPd/6Ex2tBg==}
+    engines: {node: ^22.0.0 || ^24.0.0 || ^26.0.0}
   '@shikijs/core@4.5.0':
     resolution:
       integrity: >-
@@ -7242,6 +7251,7 @@ snapshots:
     optional: true
   '@rollup/rollup-win32-x64-msvc@4.70.0':
     optional: true
+  '@sebastian-software/app-tracking@0.14.0': {}
   '@shikijs/core@4.5.0':
     dependencies:
       '@shikijs/primitive': 4.5.0

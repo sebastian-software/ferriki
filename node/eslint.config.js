@@ -14,6 +14,7 @@ export default antfu(
       "**/*.d.mts",
       // Generated shared sources are checked by native:check and linted in Ferramenta.
       "ferriki/native-runtime.mjs",
+      "ferriki/assets/app-tracking/**",
       "scripts/native-registry.mjs",
       "compat/upstream/**",
       // Keep the measured benchmark inputs byte-identical to the saved run.

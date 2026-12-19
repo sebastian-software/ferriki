@@ -39,6 +39,7 @@ runStep("Asset hardening and protected asset tests", process.execPath, [
   "--test",
   "./scripts/test-asset-hardening.mjs",
   "./scripts/test-protected-assets.mjs",
+  "./scripts/test-reporting.mjs",
 ]);
 
 runStep("Remote asset cache, locking, and download concurrency checks", process.execPath, [
