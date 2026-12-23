@@ -64,7 +64,7 @@ function rows(platform: string, phase: Phase): MonoRaceRow[] {
 function Figures() {
   return (
     <MonoTableViewport aria-label="Time relative to Ferriki">
-      <table className="mono-table fk-table">
+      <table className="mono-table">
         <thead>
           <tr>
             <th scope="col">Highlighter</th>
