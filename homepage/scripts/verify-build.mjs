@@ -90,6 +90,12 @@ const blacksmith = await readJson(
 const preparedReport = await readJson(
   new URL("../../docs/benchmarks/regex-modes-comparison.json", import.meta.url),
 );
+const downloads = await readJson(
+  new URL(
+    "../../docs/benchmarks/precompiled-patterns/download-footprint-2026-10-27.json",
+    import.meta.url,
+  ),
+);
 const grammarSources = await readJson(
   new URL("../../assets/grammars/sources.json", import.meta.url),
 );
@@ -204,8 +210,8 @@ const required = [
   [homepage, `v${version}`],
   [homepage, preparedReport.runUrl],
   [homepage, preparedReport.measured],
-  [homepage, "Your editor’s colors, on your page."],
-  [homepage, 'class="mono fk-site"'],
+  [homepage, "Shiki-compatible highlighting at native Rust speed."],
+  [homepage, " fk-site"],
   [homepage, 'data-product="ferriki"'],
   [homepage, "@ferriki/core/react/macro"],
   [
@@ -220,8 +226,12 @@ const required = [
   // The published anchors other pages and sites link to.
   ...[
     "sample",
+    "capabilities",
     "evidence",
     "prepared-regex",
+    "architecture",
+    "workbench",
+    "embedded",
     "build-time",
     "themes",
     "code",
@@ -261,7 +271,13 @@ for (const profile of blacksmith.profiles) {
     required.push([benchmarks, observedFactor]);
   }
 }
-// The homepage chart: each featured alternative's summed medians over Ferriki's
+// The homepage names one download, TypeScript's, beside its grammar-only size.
+const download = downloads.cases.find((entry) => entry.id === "typescript");
+required.push(
+  [homepage, `${(download.preparedTotalBytes / 1e6).toFixed(2)} MB`],
+  [homepage, `${(download.grammarBytes / 1e3).toFixed(1)} kB`],
+);
+// The homepage table: each featured alternative's summed medians over Ferriki's
 // prepared packages, over the language files both can highlight, recomputed here.
 for (const profile of preparedReport.profiles) {
   for (const engine of ["shiki-wasm", "shiki-js", "prism"]) {
@@ -355,6 +371,12 @@ for (const [page, html] of pageFiles) {
       `${page}: missing ${JSON.stringify(absent)}, unexpected ${JSON.stringify(stray)}`,
     );
   }
+}
+// The homepage alone is a Foundry page: a hashed vanilla-extract class sits
+// between `mono` and `fk-site`. The documentation class above is exact, so a
+// Foundry class on a documentation page fails there.
+if (!/class="mono [^" ]+ fk-site"/.test(homepage)) {
+  throw new Error("index.html does not wear the Foundry theme");
 }
 const linkCount = await verifyRenderedPages(pageFiles);
 verifyFocusableMarkdownCodeBlocks(await read("guide/getting-started/index.html"));

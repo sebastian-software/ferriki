@@ -1,61 +1,70 @@
 import { useState } from "ardo/react";
 import { ArdoLink as Link } from "ardo/runtime";
 import {
-  MonoBarChart,
-  type MonoBarRow,
+  monoGhostButton,
+  MonoModal,
+  MonoRaceChart,
+  type MonoRaceRow,
   MonoSegmented,
-  MonoTableView,
+  MonoTableViewport,
 } from "ferramenta-family/monografie";
 
-import { corpus, featured, type FeaturedId, measured, pair, platforms } from "./homepage-data";
+import {
+  corpus,
+  featured,
+  firstUseDocuments,
+  firstUseRatio,
+  measured,
+  pair,
+  platforms,
+} from "./homepage-data";
 
+type Phase = "first" | "reused";
+type Dialog = "method" | "none" | "table";
+
+const phases: Array<{ value: Phase; label: string }> = [
+  { value: "reused", label: "Every language" },
+  { value: "first", label: "First HTML" },
+];
 const platformLabel = (id: string) => platforms.find((entry) => entry.id === id)?.label ?? id;
-const featuredId = (id: string) => featured.find((entry) => entry.id === id)?.id;
+const times = (value: number) => `${value.toFixed(2)}×`;
 
-function rows(platform: string): MonoBarRow[] {
+function rows(platform: string, phase: Phase): MonoRaceRow[] {
+  const own = { id: "ferriki", label: "Ferriki", sub: "prepared packages", value: 1, own: true };
+  if (phase === "first") {
+    return [
+      own,
+      {
+        id: "ferriki-lazy",
+        label: "Ferriki from source",
+        sub: "lazy scanners",
+        value: firstUseRatio(platform, "ferriki"),
+      },
+      {
+        id: "ferriki-eager",
+        label: "Ferriki from source",
+        sub: "full scanners",
+        value: firstUseRatio(platform, "ferriki-eager"),
+      },
+      {
+        id: "shiki-wasm",
+        label: featured[0].label,
+        sub: featured[0].sub,
+        value: firstUseRatio(platform, "shiki-wasm"),
+      },
+    ];
+  }
   return [
-    { id: "ferriki", label: "Ferriki", sub: "prepared packages, Node.js", value: 1, own: true },
-    ...featured.map((entry) => ({
-      id: entry.id,
-      label: entry.label,
-      sub: entry.sub,
-      value: pair(platform, entry.id).ratio,
-    })),
-  ];
+    own,
+    ...featured.map((entry) => ({ ...entry, value: pair(platform, entry.id).ratio })),
+  ].sort((left, right) => left.value - right.value);
 }
 
-function describer(platform: string) {
-  const machine = platformLabel(platform);
-  return function describe(row: MonoBarRow, cut: boolean) {
-    const id = featuredId(row.id);
-    if (id === undefined) {
-      return (
-        <>
-          <b>Ferriki</b> is the baseline: 1× on {machine}.
-        </>
-      );
-    }
-    const { ratio, files, ahead } = pair(platform, id satisfies FeaturedId);
-    return (
-      <>
-        <b>{row.label}</b> needed {ratio.toFixed(2)}× as long as Ferriki for the same {files} files
-        on {machine}
-        {ratio < 1 ? ", so it was faster. " : ". "}
-        {ahead === files
-          ? "Ferriki was quicker on every one of them."
-          : ahead === 0
-            ? `${row.label} was quicker on every one of them.`
-            : `Ferriki was quicker on ${String(ahead)} of them.`}
-        {cut ? " The bar is cut at 7×." : ""}
-      </>
-    );
-  };
-}
-
+/** Per machine: the summed ratio and on how many files Ferriki needed less time. */
 function Figures() {
   return (
-    <MonoTableView>
-      <table className="mono-table">
+    <MonoTableViewport aria-label="Time relative to Ferriki">
+      <table className="mono-table fk-table">
         <thead>
           <tr>
             <th scope="col">Highlighter</th>
@@ -64,81 +73,176 @@ function Figures() {
                 {platform.label}
               </th>
             ))}
-            <th scope="col" className="mono-num">
-              Files
-            </th>
+            {platforms.map((platform) => (
+              <th key={platform.id} scope="col" className="mono-num">
+                Ferriki ahead, {platform.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {featured.map((entry) => (
             <tr key={entry.id}>
-              <td>{entry.label}</td>
+              <th scope="row">{entry.label}</th>
               {platforms.map((platform) => (
                 <td key={platform.id} className="mono-num">
-                  {`${pair(platform.id, entry.id).ratio.toFixed(2)}×`}
+                  {times(pair(platform.id, entry.id).ratio)}
                 </td>
               ))}
-              <td className="mono-num">{pair(platforms[0].id, entry.id).files}</td>
+              {platforms.map((platform) => {
+                const { ahead, files } = pair(platform.id, entry.id);
+                return (
+                  <td key={platform.id} className="mono-num">
+                    {`${String(ahead)} of ${String(files)} files`}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
       </table>
-    </MonoTableView>
+    </MonoTableViewport>
   );
 }
 
-const conditions = (
-  <>
-    <h3>How this was measured</h3>
-    <p>
-      {measured.date} on Blacksmith virtual machines: {platforms.map((p) => p.cpu).join(" and ")}.
-      Ferriki {measured.ferriki} with Ferroni {measured.ferroni}.
-    </p>
-    <p>
-      {corpus.files} files: {corpus.curated} common formats and the {corpus.tiobe} most-used TIOBE
-      languages Ferriki supports, each as a short example and a large file.
-    </p>
-    <p>
-      Each figure sums the median time per file, highlighters already loaded. A row counts only the
-      files both can highlight.
-    </p>
-    <p>Highlighting time only, not whole builds; your files and machine change the result.</p>
-  </>
-);
+function Method() {
+  return (
+    <div className="fk-method">
+      <p>
+        Measured {measured.date} on Blacksmith virtual machines (
+        {platforms.map((p) => p.cpu).join(" and ")}) with Ferriki {measured.ferriki} and Ferroni{" "}
+        {measured.ferroni}.
+      </p>
+      <p>
+        <strong>Every language:</strong> {corpus.files} files, made of {corpus.curated} common
+        formats and the {corpus.tiobe} most-used TIOBE languages Ferriki supports, each as a short
+        example and a large file. Every figure sums the median time per file with the highlighter
+        already loaded. A row counts only the files both highlighters can process.
+      </p>
+      <p>
+        <strong>First HTML:</strong> imports, setup and rendering of {firstUseDocuments} repository
+        files in a fresh process, with downloads and unpacked packages already cached. Shiki’s
+        JavaScript engine cannot load this set’s YAML grammar, so it has no figure here.
+      </p>
+      <p>
+        These are highlighting times, not whole builds. Your files and your machine will change the
+        result. Prism is faster because its grammars are simpler:{" "}
+        <Link to="/guide/ferriki-vs-prism">see where the colors differ</Link>.
+      </p>
+      <p>
+        <a href={measured.runUrl}>The run that produced these figures ↗</a>
+      </p>
+    </div>
+  );
+}
 
-/** Time for the same files: Ferriki and the best-known alternatives, per machine. */
+function Dialogs({ open, onClose }: { open: Dialog; onClose: () => void }) {
+  return (
+    <>
+      <MonoModal
+        open={open === "table"}
+        title="Every highlighter, both machines"
+        subtitle={`Time for the same files as a multiple of Ferriki’s, measured ${measured.date}.`}
+        onClose={onClose}
+      >
+        <Figures />
+      </MonoModal>
+      <MonoModal open={open === "method"} title="How this was measured" onClose={onClose}>
+        <Method />
+      </MonoModal>
+    </>
+  );
+}
+
+type ControlsProps = {
+  phase: Phase;
+  platform: string;
+  onPhase: (phase: Phase) => void;
+  onPlatform: (platform: string) => void;
+};
+
+function Controls({ phase, platform, onPhase, onPlatform }: ControlsProps) {
+  return (
+    <>
+      <MonoSegmented
+        label="Work"
+        value={phase}
+        onChange={(value) => {
+          onPhase(value === "first" ? "first" : "reused");
+        }}
+        options={phases}
+      />
+      <MonoSegmented
+        label="Machine"
+        value={platform}
+        onChange={onPlatform}
+        options={platforms.map((entry) => ({ value: entry.id, label: entry.label }))}
+      />
+    </>
+  );
+}
+
+const dialogs = [
+  { id: "table", label: "View data table" },
+  { id: "method", label: "How this was measured" },
+] as const;
+
+function Actions({ onOpen }: { onOpen: (dialog: Dialog) => void }) {
+  return dialogs.map(({ id, label }) => (
+    <button
+      key={id}
+      type="button"
+      className={monoGhostButton}
+      onClick={() => {
+        onOpen(id);
+      }}
+    >
+      {label}
+    </button>
+  ));
+}
+
+/** The chart's words for one selection. */
+function wording(phase: Phase, machine: string) {
+  return phase === "reused"
+    ? {
+        title: `Time for the same ${String(corpus.files)} files`,
+        description: `Ferriki = 1.00× on ${machine}, with every highlighter already loaded. A shorter bar is faster.`,
+      }
+    : {
+        title: "First HTML in a new process",
+        description: `Ferriki = 1.00× on ${machine}: loading, setup and ${String(firstUseDocuments)} repository files, with downloads cached. A shorter bar is faster.`,
+      };
+}
+
+/** Time for the same work: Ferriki, both Shiki engines and Prism, per machine. */
 export function SpeedChart() {
   const [platform, setPlatform] = useState(platforms[0].id);
+  const [phase, setPhase] = useState<Phase>("reused");
+  const [dialog, setDialog] = useState<Dialog>("none");
+  const machine = platformLabel(platform);
+  const { title, description } = wording(phase, machine);
+  const close = () => {
+    setDialog("none");
+  };
   return (
-    <div className="mono-wide">
-      <MonoBarChart
-        label={`Time for the same files, ${platformLabel(platform)}`}
-        title="Time for the same files"
-        description="Ferriki = 1×, the line through every row. A bar past it took longer; a bar short of it was faster."
-        toggles={
-          <MonoSegmented
-            label="Machine"
-            value={platform}
-            onChange={setPlatform}
-            options={platforms.map((entry) => ({ value: entry.id, label: entry.label }))}
-          />
+    <>
+      <MonoRaceChart
+        title={title}
+        description={description}
+        ariaLabel={`${title}, ${machine}`}
+        rows={rows(platform, phase)}
+        controls={
+          <Controls phase={phase} platform={platform} onPhase={setPhase} onPlatform={setPlatform} />
         }
-        rows={rows(platform)}
-        scale={7}
-        ticks={[1, 2, 3, 4, 5, 6, 7]}
-        describe={describer(platform)}
-        after={
-          <>
-            <p>
-              Every contender, language and size, with startup and memory:{" "}
-              <Link to="/evidence/benchmarks#four-regex-policies">the benchmark report</Link> and{" "}
-              <a href={measured.runUrl}>the run that produced it</a>.
-            </p>
-            <Figures />
-          </>
+        actions={<Actions onOpen={setDialog} />}
+        reportLink={
+          <Link to="/evidence/benchmarks#four-regex-policies" className="fk-link">
+            Every language and raw result →
+          </Link>
         }
-        conditions={conditions}
       />
-    </div>
+      <Dialogs open={dialog} onClose={close} />
+    </>
   );
 }

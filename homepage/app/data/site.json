@@ -1,6 +1,9 @@
 {
-  "version": "1.4.2",
+  "version": "1.5.0",
   "rustVersion": "1.94",
   "nodeVersion": "22.13.0",
-  "themeCount": 65
+  "themeCount": 65,
+  "shikiBaseline": "v4.4.3",
+  "textmateBaseline": "v9.3.2",
+  "textmateCases": 93
 }

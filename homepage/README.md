@@ -13,13 +13,15 @@ pnpm --dir homepage exec playwright install chromium
 pnpm --dir homepage verify
 ```
 
-The homepage uses Ardo 6 and the shared `ferramenta-family/monografie` page
-system (Ferramenta ADR-0012): every page wears its header and footer and reads
-on its paper, and the documentation uses its documentation pages
-(`monografie-docs.css` and the Ardo adapter `monografie-ardo.css`) for the
-reading layout, navigation, code panels, and evidence tables. The one site
-stylesheet, `app/components/homepage-specimens.css`, holds the homepage's own
-specimens and two temporary code-contrast fits for the documentation;
+The site uses Ardo 6 and the shared `ferramenta-family/monografie` page system
+(Ferramenta ADR-0012): every page wears its header and footer. The homepage is
+its dark Foundry Edition (`homeTheme="foundry"` in `app/root.tsx`), built from
+the shared race chart, layer stack, workbench, dialogs, and light finale, and
+it follows Ferramenta's `docs/foundry-homepage-playbook.md`. The documentation
+stays on the light Monografie pages (`monografie-docs.css` and the Ardo adapter
+`monografie-ardo.css`) for the reading layout, navigation, code panels, and
+evidence tables. The one site stylesheet,
+`app/components/homepage-specimens.css`, holds the homepage's own specimens;
 `scripts/verify-build.mjs` fails on a selector there without an `fk-` class, on
 any rendered `ferra-` or `fam-` class other than Ferra's identity assets, and on
 an import of the Ferra or original stylesheets. Changes to shared presentation belong in
@@ -37,7 +39,9 @@ Every specimen on the homepage is real output of the published npm packages.
 the versions in `node/ferriki/package.json` and `node/vite/package.json` into a
 temporary directory, renders the specimens, and writes
 `app/data/homepage-samples.json` with those versions in `renderedWith`; the
-page credits them. Run it again after a release. `pnpm homepage-samples:check`
+page credits them. Program source beside a specimen uses Ferramenta's
+`foundryTheme`; the output beside it keeps a bundled theme, GitHub Dark Default,
+so it shows what a reader gets from the package. Run it again after a release. `pnpm homepage-samples:check`
 renders again with the recorded versions and fails when the file drifted. The
 figures beside the specimens come from the verified reports in
 `app/data/evidence/`, through `app/components/homepage-data.ts`, which fails the

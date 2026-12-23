@@ -59,6 +59,7 @@ export default function Root() {
       links={links}
       repository="https://github.com/sebastian-software/ferriki"
       sections={sections}
+      homeTheme="foundry"
       homeClassName="fk-site"
       docsClassName="fk-docs"
       footer={
