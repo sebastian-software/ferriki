@@ -278,23 +278,21 @@ try {
   console.log("Verified landscape menu scrolling and navigation.");
 
   await page.goto(new URL("/", origin).href, { waitUntil: "load" });
-  const comparison = page.getByRole("group", { name: "Vite example", exact: true });
-  const sheets = page.locator("#build-time .mono-sheet");
-  await comparison.getByRole("button", { name: "Source", exact: true }).click();
-  assert.equal(await sheets.count(), 1);
-  assert.match(await sheets.locator("pre").textContent(), /@ferriki\/core\/react\/macro/);
-  await comparison.getByRole("button", { name: "Output", exact: true }).click();
-  assert.equal(await sheets.count(), 1);
-  assert.equal(await sheets.locator("pre").textContent(), "export const answer = 42;");
-  await comparison.getByRole("button", { name: "Both", exact: true }).click();
-  assert.equal(await sheets.count(), 2);
+  await verifyWorkbench(page);
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await verifyDialogs(page);
+  }
   // The opening banner carries the page's one h1; each figure below it leads to the chapter that proves it.
   assert.equal(await page.locator(".mono-banner > img.mono-banner-photo").count(), 1);
   assert.equal(await page.locator(".mono-banner .mono-banner-copy h1").count(), 1);
   const figureTargets = await page
     .locator(".mono-hero-after ul.mono-hero-figures a")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-  assert.equal(figureTargets.length, 3);
+  assert.equal(figureTargets.length, 4);
   assert.equal(new Set(figureTargets).size, figureTargets.length, "Hero figures repeat a chapter");
   for (const target of figureTargets) {
     assert.match(target, /^#[\w-]+$/);
@@ -320,16 +318,23 @@ try {
   );
   await installation.getByRole("button", { name: "Vite", exact: true }).click();
   assert.match(await page.locator("#install .mono-command code").textContent(), /@ferriki\/vite/);
+  await page.getByRole("tab", { name: /^Themes/ }).click();
   const themes = page.getByRole("group", { name: "Theme", exact: true });
   const token = page.locator(".fk-theme-sample .tok-string").first();
   await token.evaluate((element) => {
     globalThis.ferrikiToken = element;
   });
-  await themes.getByRole("button", { name: "GitHub Dark Default", exact: true }).click();
-  await page
-    .getByRole("group", { name: "Strings", exact: true })
-    .getByRole("button", { name: "Plain, by your CSS", exact: true })
-    .click();
+  await themes.getByRole("button", { name: "GitHub Dark", exact: true }).click();
+  await themes.getByRole("button", { name: "GitHub Light", exact: true }).click();
+  await settle(page);
+  assert.equal(
+    await token.evaluate((element) =>
+      getComputedStyle(element.closest("pre")).getPropertyValue("background-color"),
+    ),
+    "rgb(255, 255, 255)",
+    "The light theme did not bring its own ground",
+  );
+  await themes.getByRole("button", { name: "Your CSS on top", exact: true }).click();
   assert(
     await token.evaluate((element) => element === globalThis.ferrikiToken),
     "Theme change replaced the highlighted token",
@@ -338,7 +343,6 @@ try {
     (element) => getComputedStyle(element).color === getComputedStyle(element.parentElement).color,
   );
   assert(inherited, "The CSS override did not restyle strings");
-  await themes.getByRole("button", { name: "GitHub Light Default", exact: true }).click();
   const examples = page.getByRole("group", { name: "Show a token", exact: true });
   await examples.getByRole("button", { name: "CSS property", exact: true }).click();
   assert.equal(
@@ -591,8 +595,40 @@ async function verifyHeader(page, pageFile, viewport) {
   }
 }
 
+/** One tab at a time, by mouse and by the published anchors, with the hidden stages out of sight. */
+async function verifyWorkbench(page) {
+  const tabs = page.locator("#workbench [role=tab]");
+  const ids = await tabs.evaluateAll((elements) => elements.map((element) => element.id));
+  assert.deepEqual(ids, ["embedded", "themes", "build-time", "code"]);
+  for (const id of ids) {
+    await page.locator(`#${id}`).click();
+    assert.equal(await page.locator(`#${id}`).getAttribute("aria-selected"), "true");
+    const visible = page.locator("#workbench [role=tabpanel]:visible");
+    assert.equal(await visible.count(), 1, `${id}: expected one visible stage`);
+    assert.equal(await visible.getAttribute("id"), `mono-panel-${id}`);
+    assert.equal(await visible.locator("pre:visible").count(), 2, `${id}: expected two panes`);
+  }
+  await page.locator('.mono-hero-figures a[href="#build-time"]').click();
+  await page.locator('#build-time[aria-selected="true"]').waitFor();
+  console.log("Verified the workbench tabs and their anchors.");
+}
+
+/** Each homepage dialog opens by its button and closes with Escape. */
+async function verifyDialogs(page) {
+  for (const name of ["View data table", "How this was measured", "See the scanner counts"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    assert.equal(await dialog.count(), 1, `${name} did not open one dialog`);
+    await verifyAccessibility(page, "index.html", { name });
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.count(), 0, `Escape did not close "${name}"`);
+  }
+  console.log("Verified the homepage dialogs, Escape and their accessibility.");
+}
+
 async function verifyMacroSample(page, viewport) {
-  const sample = page.locator("#build-time .mono-facing");
+  await page.getByRole("tab", { name: /^Vite build/ }).click();
+  const sample = page.locator("#mono-panel-build-time");
   assert.equal(await sample.count(), 1, "Homepage must show the Vite macro example");
   const input = sample.locator("pre").nth(0);
   const output = sample.locator("pre").nth(1);
@@ -605,9 +641,9 @@ async function verifyMacroSample(page, viewport) {
     output.boundingBox(),
   ]);
   assert(inputBounds && outputBounds, "Both macro sheets need visible bounds");
-  if (viewport.width <= 700) {
-    assert(outputBounds.y > inputBounds.y, "The macro sheets should stack on a phone");
-  } else if (viewport.width > 960) {
+  if (viewport.width <= 960) {
+    assert(outputBounds.y > inputBounds.y, "The macro sheets should stack on narrow screens");
+  } else {
     assert(outputBounds.x > inputBounds.x, "The macro sheets should face each other");
   }
   await verifyMacroKeyboard(page, input, output);
@@ -622,8 +658,21 @@ async function verifyMacroKeyboard(page, input, output) {
   );
 }
 
+/** Lets running transitions end, so a check never measures a color halfway. */
+async function settle(page) {
+  await page.evaluate(async () =>
+    Promise.allSettled(
+      globalThis.document
+        .getAnimations()
+        .filter((animation) => animation instanceof globalThis.CSSTransition)
+        .map((animation) => animation.finished),
+    ),
+  );
+}
+
 async function verifyAccessibility(page, pageFile, viewport) {
   await page.addScriptTag({ content: axeSource });
+  await settle(page);
   const results = await page.evaluate(async () =>
     globalThis.axe.run(globalThis.document, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },

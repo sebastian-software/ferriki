@@ -1,42 +1,78 @@
 /*
- * Ferriki's own specimens on the Monografie homepage: the token register,
- * highlighted code on the sheets and cards, the diagnostics lists and the
- * language examples. Everything is scoped to `fk-` classes and takes the
- * package's `--mono-*` tokens; the page system itself lives in
- * ferramenta-family. scripts/verify-build.mjs fails on a selector without an
- * `fk-` class.
+ * Ferriki's own specimens on the Foundry homepage: the token register and
+ * highlighted code inside the shared stages. Everything is scoped to `fk-`
+ * classes; the dark surface, chart, workbench, layer stack, modals and the
+ * light finale live in ferramenta-family. scripts/verify-build.mjs fails on a
+ * selector without an `fk-` class.
  */
 
-/* ---------- The page fills the viewport ---------- */
-.fk-site {
-  min-height: 100vh;
+/* ---------- Stages ---------- */
+.fk-stage {
+  display: grid;
+  /* Long code lines scroll inside their pane instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.fk-register {
+  margin-top: clamp(28px, 4vw, 44px);
+}
+.fk-link {
+  font: 500 14.5px/1.3 var(--mono-sans);
+}
+.fk-method p {
+  margin: 0 0 12px;
+  font: 400 15px/1.6 var(--mono-sans);
+  color: var(--mono-ink-2);
+}
+.fk-method strong {
+  color: var(--mono-ink);
 }
 
-/* ---------- The token register ---------- */
-/* The example choices wrap on a phone instead of widening the page. */
-:is(.fk-register, .fk-themes) .mono-seg {
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-.fk-register > .mono-facing {
-  margin-top: 20px;
-}
-.fk-tokens {
+/* ---------- Code inside a pane ---------- */
+.fk-plain,
+.fk-tokens,
+.fk-highlighted pre {
   margin: 0;
-  padding: 14px 16px;
-  box-shadow: 0 0 0 1px var(--mono-hair-2);
-  font: 400 12.5px/1.75 var(--mono-mono);
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: 400 13px/1.7 var(--mono-mono);
+  color: var(--mono-ink);
   white-space: pre;
   overflow-x: auto;
   tab-size: 2;
 }
-.fk-tokens:focus-visible {
-  outline: 2px solid var(--mono-ink);
+.fk-highlighted pre {
+  background: transparent !important;
+}
+.fk-stage .fk-highlighted pre code,
+.fk-highlighted pre code,
+.fk-stage .fk-readout code {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.fk-plain:focus-visible,
+.fk-tokens:focus-visible,
+.fk-highlighted pre:focus-visible {
+  outline: 2px solid var(--mono-oxide);
   outline-offset: 4px;
 }
+/* Output that brings its own ground fills the pane, over the pane's own padding. */
+.fk-highlighted.fk-grounded,
+.fk-tokens.fk-grounded {
+  box-sizing: border-box;
+  min-height: calc(100% + 36px);
+  margin: -18px -20px;
+  padding: 18px 20px;
+}
+
+/* ---------- The token register ---------- */
 .fk-tokens .fk-line {
   display: block;
-  min-height: 1.75em;
+  min-height: 1.7em;
 }
 .fk-tokens .fk-token {
   border-radius: 2px;
@@ -44,8 +80,8 @@
 }
 .fk-tokens .fk-token:hover,
 .fk-tokens .fk-token[data-active] {
-  background: rgba(38, 35, 31, 0.08);
-  box-shadow: 0 0 0 1px var(--mono-steel-2);
+  background: rgba(228, 87, 36, 0.3);
+  box-shadow: 0 0 0 1px var(--mono-oxide);
 }
 .fk-readout {
   font: 400 14px/1.55 var(--mono-sans);
@@ -55,11 +91,6 @@
   margin: 0 0 14px;
   font: 500 22px/1.3 var(--mono-mono);
 }
-.fk-readout .fk-readout-token code {
-  font: inherit;
-  background: none;
-  padding: 0;
-}
 .fk-readout .fk-scopes {
   margin: 0;
   padding: 0;
@@ -68,14 +99,13 @@
   overflow-wrap: anywhere;
 }
 .fk-readout .fk-scopes li {
-  position: relative;
   padding: 3px 0 3px 14px;
   border-left: 1px solid var(--mono-hair);
 }
 .fk-readout .fk-scopes li[data-innermost] {
   color: var(--mono-ink);
   font-weight: 600;
-  border-left-color: var(--mono-ink);
+  border-left-color: var(--mono-oxide);
 }
 .fk-readout .fk-readout-color {
   display: flex;
@@ -83,7 +113,7 @@
   gap: 10px;
   margin: 16px 0 0;
 }
-.fk-readout .fk-readout-color code {
+.fk-stage .fk-readout .fk-readout-color code {
   font: 400 13px/1.4 var(--mono-mono);
 }
 .fk-readout .fk-swatch {
@@ -93,75 +123,30 @@
   box-shadow: 0 0 0 1px var(--mono-hair);
 }
 
-/* ---------- Highlighted code on sheets and cards ---------- */
-.fk-highlighted pre {
-  margin: 0;
-  font: 400 13px/1.7 var(--mono-mono);
-  background: transparent !important;
-  white-space: pre;
-  overflow-x: auto;
+/* ---------- Theme switch ---------- */
+/* The theme's ground is on the block itself, so the block fills the pane. */
+.fk-theme-sample,
+.fk-theme-sample .fk-highlighted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
-.fk-highlighted pre:focus-visible {
-  outline: 2px solid var(--mono-ink);
-  outline-offset: 4px;
-}
-/* Output that brings its own ground keeps it, with room around the code. */
-.fk-highlighted.fk-grounded {
-  padding: 14px 16px;
-  box-shadow: 0 0 0 1px var(--mono-hair-2);
+.fk-theme-sample {
+  box-sizing: border-box;
+  min-height: calc(100% + 36px);
+  margin: -18px -20px;
 }
 .fk-theme-sample .fk-highlighted pre {
-  padding: 16px 18px;
-}
-.fk-theme-sample .fk-highlighted pre {
+  padding: 18px 20px;
   background: var(--ferriki-background) !important;
-  font-size: 14px;
+  color: var(--ferriki-color);
   transition: background 0.2s ease;
 }
-.fk-code .fk-highlighted pre {
-  font-size: 12.5px;
-}
-.fk-sub-head {
-  font: 600 13px/1.3 var(--mono-sans);
-  color: var(--mono-ink-2);
-  margin: 18px 0 8px;
-}
 
-/* ---------- Theme switch ---------- */
-.fk-themes .fk-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  margin-bottom: 18px;
-}
-.fk-themes .fk-theme-sample {
-  margin-bottom: 14px;
-  box-shadow:
-    0 0 0 1px var(--mono-hair-2),
-    0 14px 28px -24px rgba(38, 35, 31, 0.55);
-}
-
-/* ---------- Diagnostics and first use ---------- */
-.fk-out-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font: 400 13px/1.5 var(--mono-mono);
-}
-.fk-out-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 5px 0;
-  border-bottom: 1px solid var(--mono-hair-2);
-}
-.fk-out-list li span:first-child {
-  font-family: var(--mono-sans);
-  color: var(--mono-ink-2);
-}
-.fk-out-list li span:last-child {
-  color: var(--mono-ink);
-  font-variant-numeric: tabular-nums;
+/* ---------- Tables ---------- */
+/* On narrow screens the focusable region around a table scrolls, not the table inside it. */
+.mono-table.fk-table {
+  display: table;
+  overflow-x: visible;
 }
 .mono-table.fk-first-use caption {
   caption-side: bottom;
@@ -172,20 +157,6 @@
 }
 .mono-table.fk-first-use tbody th {
   font-weight: 400;
-  border-bottom-color: var(--mono-hair-2);
-}
-
-/* ---------- Good company ---------- */
-.mono-card .fk-card-text {
-  margin: 0;
-  font: 400 15px/1.55 var(--mono-sans);
-  color: var(--mono-ink-2);
-}
-/* ---------- Phone ---------- */
-@media (max-width: 640px) {
-  .fk-readout .fk-readout-token {
-    font-size: 19px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

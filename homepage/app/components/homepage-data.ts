@@ -15,9 +15,9 @@ const own = "ferriki-precompiled";
 
 /** The best-known alternatives the chart names; the evidence page lists every contender. */
 export const featured = [
-  { id: "shiki-wasm", label: "Shiki, WASM engine", sub: "Oniguruma in WebAssembly" },
-  { id: "shiki-js", label: "Shiki, JavaScript engine", sub: "patterns translated to JavaScript" },
-  { id: "prism", label: "Prism", sub: "its own, simpler grammars" },
+  { id: "shiki-wasm", label: "Shiki, WASM engine", sub: "Oniguruma in WASM" },
+  { id: "shiki-js", label: "Shiki, JS engine", sub: "translated patterns" },
+  { id: "prism", label: "Prism", sub: "simpler grammars" },
 ] as const;
 export type FeaturedId = (typeof featured)[number]["id"];
 
@@ -95,7 +95,8 @@ export const shikiRange = `${Math.min(...wasmRatios).toFixed(2)}–${Math.max(..
 
 export const firstUse = [
   { id: own, label: "Ferriki, prepared packages (the default)" },
-  { id: "ferriki", label: "Ferriki, preparing its scanners at startup" },
+  { id: "ferriki", label: "Ferriki from source, lazy scanners" },
+  { id: "ferriki-eager", label: "Ferriki from source, full scanners" },
   { id: "shiki-wasm", label: "Shiki, WASM engine" },
 ].map((row) => ({
   ...row,
@@ -106,12 +107,23 @@ export const firstUse = [
   }),
 }));
 export const firstUseDocuments = shiki.warm.codeToHtml.length;
-// The copy says the prepared packages start sooner than self-prepared scanners, and those sooner than Shiki.
+// The copy says prepared packages take about half the time of building the same scanners, and Shiki takes longest.
 for (const index of modes.profiles.keys()) {
-  const [prepared, self, wasm] = firstUse.map((row) => row.values[index]);
-  if (prepared >= self || self >= wasm) {
+  const [prepared, lazy, full, wasm] = firstUse.map((row) => row.values[index]);
+  if (prepared >= lazy || lazy >= full || full >= wasm || full / prepared < 1.9) {
     throw new Error("Update the homepage copy: the first-use ranking changed");
   }
+}
+
+/** First HTML in a fresh process, as a multiple of Ferriki's prepared packages. */
+export function firstUseRatio(
+  platform: string,
+  id: "ferriki" | "ferriki-eager" | "shiki-wasm",
+): number {
+  const index = platforms.findIndex((entry) => entry.id === platform);
+  const value = (row: string) =>
+    firstUse.find((entry) => entry.id === row)?.values[index] ?? Number.NaN;
+  return value(id) / value(own);
 }
 
 const repository = modes.profiles.map((profile) => {

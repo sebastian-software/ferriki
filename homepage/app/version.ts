@@ -4,6 +4,9 @@ import site from "./data/site.json";
 
 export const { version, themeCount } = site;
 
+/** The pinned upstream releases Ferriki is tested against, and vscode-textmate's tokenization cases. */
+export const { shikiBaseline, textmateBaseline, textmateCases } = site;
+
 /** "1.3" for "1.3.0": the release line the homepage names. */
 export const releaseLine = version.split(".").slice(0, 2).join(".");
 

@@ -17,9 +17,31 @@ const catalog = JSON.parse(
   await readFile(new URL("../../assets/catalog.json", import.meta.url), "utf8"),
 );
 const themeCount = catalog.theme_sources.length;
+// The pinned upstream releases the compatibility gates run against, and the
+// size of vscode-textmate's tokenization suites in crates/ferriki-textmate/tests/vscode_oracle.rs.
+const upstream = new URL("../../node/compat/upstream/", import.meta.url);
+const upstreamJson = async (path) => JSON.parse(await readFile(new URL(path, upstream), "utf8"));
+const [shikiSource, textmateSource, ...suites] = await Promise.all(
+  [
+    "shiki/.source.json",
+    "vscode-textmate/.source.json",
+    "vscode-textmate/test-cases/first-mate/tests.json",
+    "vscode-textmate/test-cases/suite1/tests.json",
+    "vscode-textmate/test-cases/suite1/whileTests.json",
+  ].map(async (path) => upstreamJson(path)),
+);
+const site = {
+  version: manifest.version,
+  rustVersion,
+  nodeVersion,
+  themeCount,
+  shikiBaseline: shikiSource.ref,
+  textmateBaseline: textmateSource.ref,
+  textmateCases: suites.reduce((total, suite) => total + suite.length, 0),
+};
 await writeFile(
   new URL("../app/data/site.json", import.meta.url),
-  `${JSON.stringify({ version: manifest.version, rustVersion, nodeVersion, themeCount }, null, 2)}\n`,
+  `${JSON.stringify(site, null, 2)}\n`,
 );
 
 // Keep browser modules inside the documentation package. These snapshots are

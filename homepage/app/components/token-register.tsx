@@ -1,5 +1,5 @@
 import { useState } from "ardo/react";
-import { MonoFacing, MonoSegmented, MonoSheet } from "ferramenta-family/monografie";
+import { MonoStagePair, MonoSubBar, MonoWide } from "ferramenta-family/monografie";
 
 import { samples } from "./homepage-data";
 
@@ -9,10 +9,12 @@ import { samples } from "./homepage-data";
 
 const { register } = samples;
 type Position = { line: number; token: number };
+type RegisterToken = { content: string; color: string; fontStyle?: number; path: number };
+const lines: RegisterToken[][] = register.lines;
 
 /** The first token whose innermost scope starts with `scope`, inside `within` when given. */
 function find(scope: string, within?: string): Position {
-  for (const [line, tokens] of register.lines.entries()) {
+  for (const [line, tokens] of lines.entries()) {
     for (const [token, entry] of tokens.entries()) {
       const path = register.paths[entry.path];
       if (
@@ -27,39 +29,46 @@ function find(scope: string, within?: string): Position {
 
 const examples = [
   {
-    value: "attribute",
-    label: "HTML attribute",
-    at: find("entity.other.attribute-name.html", "meta.attribute.data-x.data-name.html"),
-  },
-  { value: "property", label: "CSS property", at: find("support.type.property-name.css") },
-  { value: "string", label: "JavaScript string", at: find("string.quoted.double.js") },
-  {
-    value: "expression",
+    id: "expression",
     label: "Template expression",
     at: find("variable.other.readwrite.js", "meta.template.expression.js"),
+  },
+  { id: "string", label: "JavaScript string", at: find("string.quoted.double.js") },
+  { id: "property", label: "CSS property", at: find("support.type.property-name.css") },
+  {
+    id: "attribute",
+    label: "HTML attribute",
+    at: find("entity.other.attribute-name.html", "meta.attribute.data-x.data-name.html"),
   },
 ];
 
 const same = (a: Position, b: Position) => a.line === b.line && a.token === b.token;
 
+/** TextMate's bit field: 1 is italic, 2 is bold. */
+const tokenStyle = ({ color, fontStyle = 0 }: RegisterToken) => ({
+  color,
+  fontStyle: fontStyle % 2 === 1 ? "italic" : undefined,
+  fontWeight: fontStyle >= 2 ? 700 : undefined,
+});
+
 /* The fixed output, each line and token with a stable id from its position. */
-const rows = register.lines.map((tokens, line) => ({
+const rows = lines.map((tokens, line) => ({
   id: `line-${String(line + 1)}`,
   tokens: tokens.map((entry, token) => ({
     ...entry,
     id: `${String(line + 1)}:${String(token + 1)}`,
+    style: tokenStyle(entry),
     at: { line, token },
   })),
 }));
-const tokenAt = ({ line, token }: Position) => register.lines[line][token];
 
 function Readout({ at }: { at: Position }) {
-  const token = tokenAt(at);
+  const token = lines[at.line][at.token];
   const path = register.paths[token.path];
   return (
-    <div className="fk-readout" aria-live="polite">
+    <div className="fk-readout">
       <p className="fk-readout-token">
-        <code style={{ color: token.color }}>{token.content.trim()}</code>
+        <code style={tokenStyle(token)}>{token.content.trim()}</code>
       </p>
       <ol className="fk-scopes">
         {path.map((scope, index) => (
@@ -83,7 +92,7 @@ function Tokens({ active, onActive }: TokensProps) {
   // Scrolls sideways on a phone; focusable so the keyboard can scroll it too.
   return (
     <pre
-      className="fk-tokens"
+      className="fk-tokens fk-grounded"
       tabIndex={0}
       aria-label="Highlighted source of index.html"
       style={{ background: register.background }}
@@ -98,7 +107,7 @@ function Tokens({ active, onActive }: TokensProps) {
                 key={token.id}
                 className="fk-token"
                 data-active={same(active, token.at) ? "" : undefined}
-                style={{ color: token.color }}
+                style={token.style}
                 onPointerEnter={() => {
                   onActive(token.at);
                 }}
@@ -114,31 +123,29 @@ function Tokens({ active, onActive }: TokensProps) {
 }
 
 export function TokenRegister() {
-  const [active, setActive] = useState<Position>(examples[3].at);
-  const chosen = examples.find((example) => same(example.at, active))?.value ?? "";
+  const [active, setActive] = useState<Position>(examples[0].at);
+  const chosen = examples.find((example) => same(example.at, active))?.id ?? "";
   return (
-    <figure className="mono-wide fk-register">
-      <MonoSegmented
+    <MonoWide className="fk-stage fk-register">
+      <MonoSubBar
         label="Show a token"
         value={chosen}
-        options={examples.map(({ value, label }) => ({ value, label }))}
+        options={examples.map(({ id, label }) => ({ id, label }))}
         onChange={(value) => {
-          const example = examples.find((entry) => entry.value === value);
+          const example = examples.find((entry) => entry.id === value);
           if (example !== undefined) setActive(example.at);
         }}
+        link={{ href: "/guide/languages-and-themes", label: "How grammars nest →" }}
       />
-      <MonoFacing>
-        <MonoSheet label="As highlighted by Ferriki" meta={register.file}>
-          <Tokens active={active} onActive={setActive} />
-        </MonoSheet>
-        <MonoSheet label="What the grammar called it" meta="outermost scope first">
-          <Readout at={active} />
-        </MonoSheet>
-      </MonoFacing>
-      <figcaption className="mono-caption">
-        These are the tokens Ferriki’s transformers receive, each with its scope path and its color
-        from {register.theme}. Point at or tap a token, or choose one above.
-      </figcaption>
-    </figure>
+      <MonoStagePair
+        leftTitle="Highlighted by Ferriki"
+        leftMeta={register.file}
+        leftBody={<Tokens active={active} onActive={setActive} />}
+        rightTitle="What the grammar called it"
+        rightMeta="outermost scope first"
+        rightBody={<Readout at={active} />}
+        caption="Point at or tap any token, or pick one above. A transformer can read the same tokens and scope paths."
+      />
+    </MonoWide>
   );
 }

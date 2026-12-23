@@ -2,26 +2,27 @@ import type { ArdoMetaFunction } from "ardo/runtime";
 
 import {
   MonoActions,
+  MonoHeroInstall,
   MonoInterlude,
   MonoProductPage,
   type MonoProductPageProps,
 } from "ferramenta-family/monografie";
 import { banner, motion, opening } from "ferramenta-family/photography/ferriki";
-import { displayName, family, WORKSHOP } from "ferramenta-family/registry";
+import { displayName, family } from "ferramenta-family/registry";
 
-import { Code, Compatibility, Coverage, Family, Themes } from "../components/feature-sections";
+import { Compatibility, Coverage, Finale, Workbench } from "../components/feature-sections";
 import { agreement, corpus, shikiRange } from "../components/homepage-data";
-import { BuildTime, Explainer, Prepared, Speed } from "../components/story-sections";
+import { Architecture, Explainer, Overview, Prepared, Speed } from "../components/story-sections";
 import { grammarCount } from "../data/grammar-catalog";
 import { nodeVersion, releaseLine, rustVersion, themeCount } from "../version";
 
 // oxlint-disable-next-line react/only-export-components -- Ardo reads route metadata.
 export const meta: ArdoMetaFunction = () => [
-  { title: "Ferriki — Syntax highlighting with your editor’s grammars" },
+  { title: "Ferriki — Shiki-compatible syntax highlighting in native Rust" },
   {
     name: "description",
     content:
-      "Ferriki highlights code with the TextMate grammars and themes your editor uses: a native Rust engine with Shiki-style calls for Node.js, a Rust crate and a Vite adapter that highlights at build time.",
+      "Ferriki highlights code with VS Code’s TextMate grammars and themes in native Rust: Shiki-style HTML calls for Node.js, a Rust crate, and a Vite adapter that ships finished HTML.",
   },
 ];
 // oxlint-disable-next-line react/only-export-components -- Ardo reads the route layout.
@@ -33,19 +34,16 @@ const tool = member;
 
 const installation = {
   label: "Installation",
-  bridge: "You have seen what Ferriki prints. Now set it up for your own code.",
   title: "Highlight your first block.",
-  align: "end",
   lead: (
     <>
       <p id="start">
-        Choose where to run Ferriki. Use Node.js in a publishing script or a CMS worker, Rust inside
-        your application, or Vite when you build a site.
+        Use Node.js in a publishing script or a CMS worker, Rust inside your application, or Vite
+        when you build a site.
       </p>
       <p>
-        Grammars and themes are not bundled. The first call downloads the ones it needs from a
-        release-pinned CDN, checks their SHA-256 digests and caches them on disk. For offline
-        builds, fill the cache ahead of time or point Ferriki at a mirror.
+        The first call downloads the grammars and themes it needs, checks them and keeps them on
+        disk for the next run.
       </p>
     </>
   ),
@@ -71,6 +69,12 @@ const installation = {
   ],
 } satisfies MonoProductPageProps["install"];
 
+const heroCommands = installation.commands.map(({ value, label, command }) => ({
+  id: value,
+  label,
+  command,
+}));
+
 export default function HomePage() {
   return (
     <MonoProductPage
@@ -81,36 +85,39 @@ export default function HomePage() {
         instrumentLabel: opening.alt,
         kicker: `${tool.what} · ${releaseLine} · Rust, Node.js and Vite`,
         title: displayName(tool),
-        subtitle: "Your editor’s colors, on your page.",
+        subtitle: "Shiki-compatible highlighting at native Rust speed.",
         pitch: (
           <>
-            Give readers the familiar cues of your VS Code theme. Ferriki runs TextMate grammars at
-            build time and sends the browser finished HTML. Across {corpus.files} files in{" "}
-            {corpus.languages} languages, it took less time overall than either Shiki engine.{" "}
-            <a href="#evidence">Compare the timings&nbsp;↓</a>
+            <p>
+              For Node.js, Rust and Vite. Ferriki wrote the same HTML as Shiki for all{" "}
+              {agreement.of} repository files we compared, and took less time overall than either
+              Shiki engine across {corpus.languages} languages.
+            </p>
+            <MonoHeroInstall commands={heroCommands} />
           </>
         ),
         figures: [
           {
             value: shikiRange,
-            label: `as long as Ferriki took Shiki’s WebAssembly engine for the same ${corpus.files} files, on Linux and macOS`,
+            label: `Ferriki’s time: Shiki’s WebAssembly engine on the same ${String(corpus.files)} files, Linux and macOS`,
             href: "#evidence",
           },
           {
-            value: `${agreement.same} / ${agreement.of}`,
+            value: `${String(agreement.same)} / ${String(agreement.of)}`,
             label: "repository files with HTML identical to Shiki’s, byte for byte",
             href: "#compatibility",
           },
           {
             value: grammarCount,
-            label: `grammars and ${themeCount} themes in the standard packages`,
+            label: `grammars and ${String(themeCount)} themes, loaded on request`,
             href: "#coverage",
           },
+          {
+            value: "0",
+            label: "grammars sent to the browser when Vite prepares your examples",
+            href: "#build-time",
+          },
         ],
-      }}
-      close={{
-        line: "Your editor’s colors, printed before the reader arrives.",
-        text: "One call in Node.js or Rust highlights the block. The guides cover class-based themes, the Vite adapter, migrating from Shiki and the language catalog.",
       }}
       guide="/guide/getting-started"
       install={installation}
@@ -122,22 +129,19 @@ export default function HomePage() {
           <a href="https://www.npmjs.com/package/@ferriki/core">npm ↗</a>
           <a href="https://crates.io/crates/ferriki">crates.io ↗</a>
           <a href={tool.repo}>GitHub ↗</a>
-          <a id="work" href={WORKSHOP.consulting}>
-            Integration and support ↗
-          </a>
         </MonoActions>
       }
+      finale={<Finale />}
     >
       <Explainer />
       <MonoInterlude {...motion} />
+      <Overview />
       <Speed />
       <Prepared />
-      <BuildTime />
-      <Themes />
-      <Code />
-      <Compatibility />
+      <Architecture />
+      <Workbench />
       <Coverage />
-      <Family />
+      <Compatibility />
     </MonoProductPage>
   );
 }
