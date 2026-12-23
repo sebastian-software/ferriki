@@ -155,8 +155,8 @@ and build tools from shell scripts and Docker to Terraform and Nix.
 TextMate grammars follow the context inside your code: embedded JavaScript
 and CSS in HTML, component expressions, tagged templates, and registered
 languages in Markdown fences. The catalog contains **70 standard entries for
-languages and formats**, plus **47 dependency grammars** for embeddings and
-injections (**117 grammars total**), with **65 themes**. Register custom TextMate grammars for syntax
+languages and formats**, plus **49 dependency grammars** for embeddings and
+injections (**119 grammars total**), with **65 themes**. Register custom TextMate grammars for syntax
 outside the curated catalog. [Browse the coverage and examples](https://ferriki.dev/guide/languages-and-themes).
 
 ## More ways to use Ferriki
