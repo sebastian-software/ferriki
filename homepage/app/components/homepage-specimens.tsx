@@ -87,7 +87,7 @@ export function FirstUseTable() {
   return (
     <MonoWide>
       <MonoTableViewport aria-label="First use in a new process">
-        <table className="mono-table fk-table fk-first-use">
+        <table className="mono-table fk-first-use">
           <caption>
             Loading, setup and highlighting {firstUseDocuments} repository files in a new process,
             with the downloads already cached. Lower is faster.
@@ -134,7 +134,7 @@ function DiagnosticsTable() {
   const { prepared } = samples;
   return (
     <MonoTableViewport aria-label="Scanner diagnostics">
-      <table className="mono-table fk-table">
+      <table className="mono-table">
         <thead>
           <tr>
             <th scope="col">Diagnostic</th>

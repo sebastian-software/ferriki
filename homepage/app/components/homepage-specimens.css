@@ -143,11 +143,6 @@
 }
 
 /* ---------- Tables ---------- */
-/* On narrow screens the focusable region around a table scrolls, not the table inside it. */
-.mono-table.fk-table {
-  display: table;
-  overflow-x: visible;
-}
 .mono-table.fk-first-use caption {
   caption-side: bottom;
   text-align: left;

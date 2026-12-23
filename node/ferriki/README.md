@@ -47,7 +47,7 @@ and C/C++; Markdown, MDX, SQL, JSON, YAML, and TOML are all included. TextMate
 grammars follow embedded languages, component expressions, and tagged
 templates. Registered languages also highlight inside supported Markdown fences.
 
-The curated catalog has **67 standard language and format entries**, **27
+The curated catalog has **70 standard language and format entries**, **49
 support grammars** for embeddings and injections, and **65 themes**. Add your
 own TextMate grammars for syntax outside the catalog.
 [Browse the complete coverage](https://ferriki.dev/guide/languages-and-themes).
