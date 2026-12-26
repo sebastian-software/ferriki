@@ -4,7 +4,7 @@ Ferriki uses the published [app-tracking 0.14.0 release](https://github.com/seba
 for [Rust](https://crates.io/crates/app-tracking/0.14.0) and
 [Node](https://www.npmjs.com/package/@sebastian-software/app-tracking/v/0.14.0).
 See the [public explanation](https://app-tracking.sebastian-software.com/)
-and [official tool-reporting notice](https://sebastian-software.com/privacy#tool-usage-reports).
+and the [privacy notice of Ferriki](https://ferriki.dev/privacy/).
 
 Reporting is off by default. Importing Ferriki, opening a session and creating
 an empty highlighter never ask for permission or send a report. A host must
