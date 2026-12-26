@@ -19,6 +19,7 @@ export const documentationSections = [
       ["Class-based output", "/guide/class-highlighting"],
       ["API overview", "/guide/api"],
       ["Troubleshooting", "/guide/troubleshooting"],
+      ["Privacy", "/privacy"],
     ],
   },
   {

@@ -68,6 +68,7 @@ export default function Root() {
           <a href="https://www.npmjs.com/package/@ferriki/core">npm</a>
           <a href="https://crates.io/crates/ferriki">crates.io</a>
           <a href="https://ardo-docs.dev">Built with Ardo</a>
+          <a href="/privacy/">Privacy of Ferriki</a>
         </>
       }
     />

@@ -13,6 +13,7 @@ export const expectedPages = [
   "evidence/benchmarks/index.html",
   "evidence/compatibility/index.html",
   "evidence/footprint/index.html",
+  "privacy/index.html",
 ];
 
 export function pagePath(page) {

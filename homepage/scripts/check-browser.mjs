@@ -51,6 +51,13 @@ try {
   const page = await browser.newPage({ colorScheme: "light" });
   const runtimeErrors = [];
   page.on("pageerror", (error) => runtimeErrors.push(error.message));
+  // The privacy notice promises that the website loads nothing from other servers.
+  const otherServers = new Set();
+  page.on("request", (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) {
+      otherServers.add(request.url());
+    }
+  });
   for (const pageFile of expectedPages) {
     for (const viewport of [
       { name: "phone-small", width: 320, height: 760 },
@@ -403,6 +410,7 @@ try {
     );
   assert.deepEqual(motion, [], "Reduced motion still animates the page");
   assert.deepEqual(runtimeErrors, [], "The site raised browser runtime errors");
+  assert.deepEqual([...otherServers], [], "The site loads files from other servers");
   console.log(
     "Verified desktop/mobile search, focus return, reduced motion, and no runtime errors.",
   );
